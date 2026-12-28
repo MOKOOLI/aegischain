@@ -21,6 +21,7 @@ from .evidence_provenance import build_evidence_manifest, serialize_evidence_man
 from .manifest import SUPPORTED_MODULES
 from .report import render_markdown
 from .sarif import to_sarif
+from .risk_correlation import correlate_cross_domain_findings
 
 _METADATA_ALLOWLIST = frozenset({
     "mode", "network", "files_considered", "migration_status",
@@ -113,6 +114,7 @@ class AssessmentResult:
                 "confirmed_count": verification.get("confirmed", 0),
             },
             "findings": [item.to_dict() for item in self.findings],
+            "cross_domain_correlations": correlate_cross_domain_findings(self.executions, self.findings),
             "interpretation": (
                 "Only returned adapter results count as executed. Unsupported, "
                 "skipped, partial, and failed coverage remains visible. Automated "
