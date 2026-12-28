@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "assessment_id": "local-demo-001",
+  "authorization": {
+    "authorized": true,
+    "scope_description": "Local repository owned by the operator; no remote targets."
+  },
+  "targets": [
+    {
+      "kind": "repository",
+      "path": "."
+    }
+  ],
+  "modules": {
+    "evm_smart_contract": true,
+    "blockchain_protocol": false,
+    "ai_agent_llm": true,
+    "web_api_appsec": true,
+    "cloud_container": false,
+    "software_supply_chain": true,
+    "cryptography_pqc": false,
+    "data_privacy_governance": true,
+    "operational_resilience": true
+  }
+}
