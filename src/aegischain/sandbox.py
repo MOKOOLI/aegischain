@@ -86,9 +86,9 @@ def _runtime_mounts(runtime_roots: Sequence[str | Path]) -> tuple[Path, ...]:
     }
     home = Path.home().resolve()
     for root in roots:
-        if root == Path("/") or root == home or root in home.parents:
+        if root == Path("/") or root == home or root in home.parents or home in root.parents:
             raise SandboxError("runtime mount would expose the host root or home directory")
-        if any(root == item or root in item.parents for item in sensitive):
+        if any(root == item or root in item.parents or item in root.parents for item in sensitive):
             raise SandboxError("runtime mount would expose sensitive host state")
     for index, root in enumerate(roots):
         for other in roots[index + 1:]:
