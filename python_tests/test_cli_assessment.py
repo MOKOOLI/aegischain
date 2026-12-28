@@ -183,6 +183,9 @@ def test_cli_can_select_fail_closed_sandboxed_robustness_adapter(tmp_path, monke
     from aegischain.sandbox_adapter import SandboxedJSONAdapter
 
     captured = {}
+    runtime = tmp_path / "python-runtime"
+    package_root = runtime / "site-packages"
+    package_root.mkdir(parents=True)
     manifest = {
         "schema_version": "1.0",
         "assessment_id": "sandbox-cli",
@@ -213,9 +216,9 @@ def test_cli_can_select_fail_closed_sandboxed_robustness_adapter(tmp_path, monke
         "--output-dir", str(tmp_path / "report"),
         "--sandbox-model-robustness",
         "--sandbox-python", "/usr/bin/python3",
-        "--sandbox-package-root", "/opt/python-runtime/site-packages/aegischain",
+        "--sandbox-package-root", str(package_root),
         "--sandbox-runtime-root", "/usr",
-        "--sandbox-runtime-root", "/opt/python-runtime",
+        "--sandbox-runtime-root", str(runtime),
     ])
 
     assert cli.main() == 0
@@ -224,7 +227,7 @@ def test_cli_can_select_fail_closed_sandboxed_robustness_adapter(tmp_path, monke
     assert isinstance(selected, SandboxedJSONAdapter)
     assert selected.command[:2] == ("/usr/bin/python3", "-c")
     assert "aegischain.sandbox_worker" in selected.command[2]
-    assert selected.runtime_roots == ("/usr", "/opt/python-runtime")
+    assert selected.runtime_roots == ("/usr", str(runtime))
 
 
 def test_cli_rejects_partial_sandbox_configuration(tmp_path, monkeypatch, capsys):
