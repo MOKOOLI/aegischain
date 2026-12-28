@@ -183,3 +183,25 @@ def test_chain_numeric_fields_respect_protocol_width_bounds():
 
     with pytest.raises(ChainSnapshotError):
         audit_chain_snapshot(1 << 256, [])
+
+
+
+def test_previous_snapshot_must_be_contiguous_and_parent_linked():
+    current = [_block(10, "a", "0")]
+    broken_previous = [
+        _block(8, "b", "0"),
+        _block(9, "c", "f"),
+    ]
+    with pytest.raises(ChainSnapshotError, match="previous snapshot"):
+        audit_chain_snapshot(
+            1, current, previous_chain_id=1, previous_headers=broken_previous
+        )
+
+    gapped_previous = [
+        _block(8, "b", "0"),
+        _block(10, "c", "b"),
+    ]
+    with pytest.raises(ChainSnapshotError, match="previous snapshot"):
+        audit_chain_snapshot(
+            1, current, previous_chain_id=1, previous_headers=gapped_previous
+        )
