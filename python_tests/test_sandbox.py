@@ -125,3 +125,70 @@ def test_rejects_nul_in_argument(tmp_path):
             workspace_root=workspace,
             runtime_roots=[runtime],
         )
+
+
+def test_runner_uses_scrubbed_environment_and_bounded_output(tmp_path, monkeypatch):
+    import subprocess
+
+    runtime, executable, workspace, bwrap = setup_paths(tmp_path)
+    captured = {}
+
+    class FakeProcess:
+        pid = 123456
+
+        def __init__(self, argv, **kwargs):
+            captured["argv"] = argv
+            captured["env"] = kwargs["env"]
+            kwargs["stdout"].write(b"runner-ok")
+            kwargs["stderr"].write(b"")
+
+        def wait(self, timeout=None):
+            return 0
+
+    monkeypatch.setattr("aegischain.sandbox.subprocess.Popen", FakeProcess)
+    result = run_sandboxed(
+        [str(executable), "--check"],
+        workspace_root=workspace,
+        runtime_roots=[runtime],
+        bwrap_path=bwrap,
+    )
+    assert result.returncode == 0
+    assert result.stdout == "runner-ok"
+    assert result.timed_out is False
+    assert "PATH" in captured["env"]
+    assert "HOME" in captured["env"]
+    assert "AWS_SECRET_ACCESS_KEY" not in captured["env"]
+    assert captured["argv"][0] == str(bwrap)
+
+
+def test_runner_kills_process_group_on_timeout(tmp_path, monkeypatch):
+    import signal
+    import subprocess
+
+    runtime, executable, workspace, bwrap = setup_paths(tmp_path)
+    killed = []
+
+    class FakeProcess:
+        pid = 123457
+        calls = 0
+
+        def __init__(self, argv, **kwargs):
+            pass
+
+        def wait(self, timeout=None):
+            self.calls += 1
+            if self.calls == 1:
+                raise subprocess.TimeoutExpired("sandbox", timeout)
+            return -signal.SIGKILL
+
+    monkeypatch.setattr("aegischain.sandbox.subprocess.Popen", FakeProcess)
+    monkeypatch.setattr("aegischain.sandbox.os.killpg", lambda pid, sig: killed.append((pid, sig)))
+    result = run_sandboxed(
+        [str(executable)],
+        workspace_root=workspace,
+        runtime_roots=[runtime],
+        policy=SandboxPolicy(timeout_seconds=1),
+        bwrap_path=bwrap,
+    )
+    assert result.timed_out is True
+    assert killed == [(123457, signal.SIGKILL)]
