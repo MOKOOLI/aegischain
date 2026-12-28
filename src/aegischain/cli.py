@@ -30,7 +30,8 @@ def main() -> int:
     )
     run.add_argument("--manifest", required=True, help="explicitly authorized assessment manifest")
     run.add_argument("--workspace-root", default=".", help="root directory containing declared local targets")
-    run.add_argument("--output-dir", required=True, help="local output directory for JSON, Markdown, SARIF, and provenance")\n    run.add_argument("--source-commit", help="optional full Git commit SHA to bind into the evidence manifest")
+    run.add_argument("--output-dir", required=True, help="local output directory for JSON, Markdown, SARIF, and provenance")
+    run.add_argument("--source-commit", help="optional full Git commit SHA to bind into the evidence manifest")
     args = parser.parse_args()
 
     if args.command == "validate-manifest":
@@ -58,7 +59,9 @@ def main() -> int:
                 args.workspace_root,
                 [DataIntelligenceAdapter(), GraphIntelligenceAdapter(), ModelEvaluationAdapter(), ModelRobustnessAdapter()],
             )
-            paths = write_assessment_result(\n                result, args.output_dir, evidence_root=args.workspace_root, source_commit=args.source_commit\n            )
+            paths = write_assessment_result(
+                result, args.output_dir, evidence_root=args.workspace_root, source_commit=args.source_commit
+            )
         except (ValueError, OSError, json.JSONDecodeError) as exc:
             print(f"assessment failed: {exc}", file=sys.stderr)
             return 2
