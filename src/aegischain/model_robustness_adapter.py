@@ -67,7 +67,7 @@ class ModelRobustnessAdapter(SecurityAdapter):
                 },
             )
 
-        _, dataset = eligible[0]
+        path, dataset = eligible[0]
         try:
             labels = []
             clean_scores = []
@@ -85,6 +85,7 @@ class ModelRobustnessAdapter(SecurityAdapter):
                 adapter_version=self.version,
                 domain=self.domain,
                 status=AdapterStatus.PARTIAL,
+                evidence_artifacts=(path.relative_to(context.workspace_root).as_posix(),),
                 limitations=(
                     "The paired score dataset contains invalid labels or scores; no robustness metrics were emitted.",
                     "Scores must be finite values between 0 and 1.",
@@ -112,6 +113,7 @@ class ModelRobustnessAdapter(SecurityAdapter):
             adapter_version=self.version,
             domain=self.domain,
             status=status,
+            evidence_artifacts=(path.relative_to(context.workspace_root).as_posix(),),
             limitations=tuple(limitations),
             execution_metadata={
                 "mode": "local_paired_score_robustness",
