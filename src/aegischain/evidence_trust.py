@@ -96,6 +96,7 @@ def load_trusted_key_registry(raw: bytes) -> dict[str, Any]:
             raise EvidenceTrustPolicyError("key purpose is invalid")
         seen.add(key_id)
         normalized.append({"key_id": key_id, "status": status, "purpose": purpose})
+    normalized.sort(key=lambda item: item["key_id"])
     return {"schema": _SCHEMA, "registry_version": version, "keys": normalized}
 
 
@@ -131,7 +132,10 @@ def verify_evidence_signature_with_registry(
                 or any(c not in "0123456789abcdef" for c in expected_registry_digest)
                 or trusted_registry_digest(parsed) != expected_registry_digest):
             return False
-    key_id = public_key_fingerprint(public_key)
+    try:
+        key_id = public_key_fingerprint(public_key)
+    except EvidenceTrustPolicyError:
+        return False
     matching = [entry for entry in parsed["keys"] if entry["key_id"] == key_id]
     if len(matching) != 1 or matching[0]["status"] != "active":
         return False
