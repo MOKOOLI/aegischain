@@ -1,9 +1,34 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
-import {Test} from "forge-std/Test.sol";
 import {VulnerableVault} from "../contracts/vulnerable/VulnerableVault.sol";
 import {SecureVault} from "../contracts/secure/SecureVault.sol";
+
+interface Vm {
+    function deal(address account, uint256 newBalance) external;
+    function prank(address sender) external;
+    function expectRevert() external;
+}
+
+abstract contract LocalTestBase {
+    Vm internal constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+
+    function makeAddr(string memory name) internal pure returns (address) {
+        return address(uint160(uint256(keccak256(bytes(name)))));
+    }
+
+    function assertEq(uint256 actual, uint256 expected, string memory reason) internal pure {
+        require(actual == expected, reason);
+    }
+
+    function assertEq(uint256 actual, uint256 expected) internal pure {
+        require(actual == expected, "assertEq failed");
+    }
+
+    function assertGt(uint256 actual, uint256 expected, string memory reason) internal pure {
+        require(actual > expected, reason);
+    }
+}
 
 contract ReentrantAttacker {
     VulnerableVault private immutable vault;
@@ -25,7 +50,26 @@ contract ReentrantAttacker {
     }
 }
 
-contract ReentrancyTest is Test {
+contract ReentrantAttackerAgainstSecure {
+    SecureVault private immutable vault;
+
+    constructor(SecureVault vault_) {
+        vault = vault_;
+    }
+
+    function attack() external payable {
+        vault.deposit{value: msg.value}();
+        vault.withdraw();
+    }
+
+    receive() external payable {
+        if (address(vault).balance >= 1 ether) {
+            vault.withdraw();
+        }
+    }
+}
+
+contract ReentrancyTest is LocalTestBase {
     VulnerableVault private vulnerable;
     SecureVault private secure;
 
@@ -62,25 +106,7 @@ contract ReentrancyTest is Test {
         vm.expectRevert();
         exploit.attack{value: 1 ether}();
 
-        assertEq(address(secure).balance, 11 ether, "secure vault retains all deposits");
-    }
-}
-
-contract ReentrantAttackerAgainstSecure {
-    SecureVault private immutable vault;
-
-    constructor(SecureVault vault_) {
-        vault = vault_;
-    }
-
-    function attack() external payable {
-        vault.deposit{value: msg.value}();
-        vault.withdraw();
-    }
-
-    receive() external payable {
-        if (address(vault).balance >= 1 ether) {
-            vault.withdraw();
-        }
+        assertEq(address(secure).balance, 10 ether, "failed attack must roll back attacker deposit");
+        assertEq(secure.balances(victim), 10 ether, "victim balance must remain intact");
     }
 }
