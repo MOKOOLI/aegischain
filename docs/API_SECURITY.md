@@ -21,7 +21,7 @@ Findings remain **unverified** with medium confidence. Severity and confidence a
 - An empty Security Requirement Object (`{}`) is an anonymous alternative.
 - Query parameters named like API keys or tokens are flagged as a transport risk, not proof that a live credential exists.
 - Rate-limit controls are not reported as missing. OpenAPI's lack of a rate-limit declaration does not prove that runtime rate limiting is absent.
-- Duplicate JSON keys are rejected; remote `$ref` values are not fetched.
+- Duplicate JSON keys are rejected; local and remote `$ref` references are not resolved, so referenced parameters or security schemes may be outside the analyzer's view.
 
 ## Limits
 
