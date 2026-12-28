@@ -5,6 +5,7 @@ import pytest
 
 from aegischain.adapter import AdapterStatus
 from aegischain.execution import AdapterExecution, AssessmentResult, write_assessment_result
+from aegischain.cli import main as cli_main
 from aegischain.evidence_provenance import (
     build_evidence_manifest,
     serialize_evidence_manifest,
@@ -169,3 +170,39 @@ def test_verifier_accepts_empty_chain_and_rejects_manifest_digest_tampering(tmp_
     tampered = dict(manifest)
     tampered["assessment_id"] = "other-assessment"
     assert verify_evidence_manifest(tampered) is False
+
+
+
+def test_cli_verifies_valid_evidence_manifest_and_rejects_tampering(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    (root / "trace.json").write_text('{"event":"fixture"}', encoding="utf-8")
+    manifest = build_evidence_manifest("cli-verify", root, ["trace.json"])
+    path = tmp_path / "evidence-manifest.json"
+    path.write_text(serialize_evidence_manifest(manifest), encoding="utf-8")
+
+    monkeypatch.setattr("sys.argv", ["aegis", "verify-evidence", "--manifest", str(path)])
+    assert cli_main() == 0
+    assert json.loads(capsys.readouterr().out)["integrity_verified"] is True
+
+    altered = json.loads(path.read_text(encoding="utf-8"))
+    altered["artifacts"][0]["size_bytes"] += 1
+    path.write_text(json.dumps(altered), encoding="utf-8")
+    assert cli_main() == 2
+    assert json.loads(capsys.readouterr().out)["integrity_verified"] is False
+
+
+def test_cli_rejects_duplicate_keys_and_symlinked_evidence_manifest(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "duplicate.json"
+    path.write_text('{"schema_version":"1.1","schema_version":"1.1"}', encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["aegis", "verify-evidence", "--manifest", str(path)])
+    assert cli_main() == 2
+    assert json.loads(capsys.readouterr().out)["integrity_verified"] is False
+
+    target = tmp_path / "target.json"
+    target.write_text("{}", encoding="utf-8")
+    link = tmp_path / "link.json"
+    link.symlink_to(target)
+    monkeypatch.setattr("sys.argv", ["aegis", "verify-evidence", "--manifest", str(link)])
+    assert cli_main() == 2
+    assert json.loads(capsys.readouterr().out)["integrity_verified"] is False
