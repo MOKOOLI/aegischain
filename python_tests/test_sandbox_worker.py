@@ -95,7 +95,7 @@ def test_worker_executes_allowlisted_model_evaluation_adapter(tmp_path, monkeypa
     datasets = tmp_path / "datasets"
     datasets.mkdir()
     (datasets / "classifier.evaluation.csv").write_text(
-        "y_true,y_score\\n0,0.05\\n0,0.20\\n1,0.80\\n1,0.95\\n",
+        "y_true,y_score\n0,0.05\n0,0.20\n1,0.80\n1,0.95\n",
         encoding="utf-8",
     )
     manifest = _manifest()
