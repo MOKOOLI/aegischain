@@ -29,7 +29,7 @@ from .sandbox_adapter import SandboxedJSONAdapter
 _METADATA_ALLOWLIST = frozenset({
     "mode", "network", "files_considered", "migration_status",
     "pqc_reference", "target_commit", "tool_version", "config_digest",
-    "invocation_digest", "runtime_config_digest", "execution_boundary", "isolation_status", "blocks_considered", "components_considered", "model", "anomaly_method",
+    "invocation_digest", "manifest_digest", "runtime_config_digest", "execution_boundary", "isolation_status", "blocks_considered", "components_considered", "model", "anomaly_method",
     "datasets_considered", "rows_analyzed", "features_analyzed", "model_version",
     "nodes_analyzed", "edges_analyzed", "components_analyzed", "graph_model", "temporal_analysis",
     "evaluation_status", "evaluation_dataset_count", "evaluation_samples", "evaluation_threshold",
@@ -168,8 +168,15 @@ def _execution_attestation(
         {"kind": kind, "path": path.relative_to(context.workspace_root).as_posix()}
         for kind, path in zip(context.target_kinds, context.target_paths, strict=True)
     ]
+    manifest_digest = hashlib.sha256(
+        json.dumps(
+            context.manifest, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=True, allow_nan=False,
+        ).encode("ascii")
+    ).hexdigest()
     invocation = {
         "assessment_id": context.assessment_id,
+        "manifest_digest": manifest_digest,
         "adapter": {"name": adapter.name, "version": adapter.version, "domain": adapter.domain},
         "target_scope": target_scope,
         "runtime_config_digest": config_digest,
@@ -203,6 +210,7 @@ def _execution_attestation(
         "execution_boundary": "bubblewrap" if sandboxed else "in_process_trusted",
         "isolation_status": isolation,
         "invocation_digest": invocation_digest,
+        "manifest_digest": manifest_digest,
     }
     if config_digest is not None:
         metadata["runtime_config_digest"] = config_digest
