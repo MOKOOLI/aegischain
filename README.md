@@ -74,6 +74,9 @@ python -m pip install -e ".[dev]"
 python -m pytest
 python -m aegischain.slither_json path/to/slither.json
 
+# Check that this host can enforce the Bubblewrap isolation boundary
+aegis sandbox-doctor --sandbox-python /absolute/path/to/python --sandbox-runtime-root /absolute/path/to/python/runtime
+
 # Validate an explicitly authorized, local-only assessment manifest
 aegis validate-manifest --manifest examples/local-assessment.json
 
