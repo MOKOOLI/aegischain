@@ -10,6 +10,7 @@ from aegischain.evidence_trust import (
     load_trusted_key_registry,
     public_key_fingerprint,
     verify_evidence_signature_with_registry,
+    trusted_registry_digest,
 )
 
 
@@ -28,7 +29,7 @@ def _fixture(tmp_path):
 
 
 def _registry(key_id, status="active"):
-    return {"schema": SCHEMA, "keys": [
+    return {"schema": SCHEMA, "registry_version": 1, "keys": [
         {"key_id": key_id, "status": status, "purpose": "evidence-signing"}
     ]}
 
@@ -113,7 +114,8 @@ def test_trusted_verification_cli_requires_active_registry(tmp_path, monkeypatch
     monkeypatch.setattr(sys, "argv", [
         "aegis", "verify-evidence-trusted", "--manifest", str(manifest_path),
         "--signature", str(signature_path), "--public-key", str(public_path),
-        "--trusted-keys", str(registry_path), "--workspace-root", str(workspace),
+        "--trusted-keys", str(registry_path), "--minimum-registry-version", "1",
+        "--workspace-root", str(workspace),
     ])
     assert cli_main() == 0
     assert json.loads(capsys.readouterr().out)["trusted_signature_verified"] is True
@@ -121,3 +123,43 @@ def test_trusted_verification_cli_requires_active_registry(tmp_path, monkeypatch
     registry_path.write_text(json.dumps(_registry(public_key_fingerprint(public), "revoked")), encoding="utf-8")
     assert cli_main() == 2
     assert json.loads(capsys.readouterr().out)["trusted_signature_verified"] is False
+
+
+def test_registry_rejects_invalid_versions():
+    for invalid in (0, -1, True, "2", 2**63):
+        registry = {"schema": SCHEMA, "registry_version": invalid, "keys": []}
+        with pytest.raises(EvidenceTrustPolicyError, match="version"):
+            load_trusted_key_registry(json.dumps(registry).encode())
+
+
+def test_rollback_floor_and_exact_registry_digest_are_enforced(tmp_path):
+    manifest, public, envelope = _fixture(tmp_path)
+    registry = _registry(public_key_fingerprint(public))
+    assert verify_evidence_signature_with_registry(
+        manifest, envelope, public, registry, minimum_registry_version=1
+    )
+    assert not verify_evidence_signature_with_registry(
+        manifest, envelope, public, registry, minimum_registry_version=2
+    )
+    expected = trusted_registry_digest(registry)
+    assert verify_evidence_signature_with_registry(
+        manifest, envelope, public, registry,
+        minimum_registry_version=1, expected_registry_digest=expected,
+    )
+    assert not verify_evidence_signature_with_registry(
+        manifest, envelope, public, registry,
+        minimum_registry_version=1, expected_registry_digest="0" * 64,
+    )
+
+
+def test_registry_digest_changes_when_key_is_revoked(tmp_path):
+    manifest, public, envelope = _fixture(tmp_path)
+    registry = _registry(public_key_fingerprint(public))
+    active_digest = trusted_registry_digest(registry)
+    registry["registry_version"] = 2
+    registry["keys"][0]["status"] = "revoked"
+    assert trusted_registry_digest(registry) != active_digest
+    assert not verify_evidence_signature_with_registry(
+        manifest, envelope, public, registry,
+        minimum_registry_version=2,
+    )
