@@ -70,7 +70,7 @@ python -m pytest
 python -m aegischain.slither_json path/to/slither.json
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), [docs/AI_AGENT_SECURITY.md](docs/AI_AGENT_SECURITY.md), and [SECURITY.md](SECURITY.md).
+AegisChain is designed around one coordinated assessment and one evidence-linked report across EVM/blockchain, AI/agents, AppSec/API, cloud/container, supply chain, cryptography, data governance, and operational resilience. See [the Unified Assessment Model](docs/UNIFIED_ASSESSMENT_MODEL.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [AI/agent security](docs/AI_AGENT_SECURITY.md), and [security policy](SECURITY.md).
 
 ## Responsible use
 
