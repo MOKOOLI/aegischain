@@ -27,10 +27,11 @@ contract ValidatedPriceConsumer {
     }
 
     function readPrice() external view returns (uint256) {
-        (uint80 roundId, int256 answer,, uint256 updatedAt, uint80 answeredInRound) =
+        (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound) =
             feed.latestRoundData();
 
         require(answer > 0, "invalid price");
+        require(startedAt != 0 && startedAt <= updatedAt, "invalid round timestamps");
         require(updatedAt != 0 && updatedAt <= block.timestamp, "invalid timestamp");
         require(block.timestamp - updatedAt <= maxAge, "stale price");
         require(answeredInRound >= roundId, "incomplete round");
