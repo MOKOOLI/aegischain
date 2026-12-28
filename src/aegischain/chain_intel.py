@@ -166,6 +166,7 @@ class ChainEvent:
             "log_index": self.log_index,
             "contract_address": self.contract_address.lower(),
             "decoder_version": self.decoder_version,
+            "event_name": self.event_name,
         }
 
     def attribute_map(self) -> dict[str, str | int | bool | None]:
@@ -277,6 +278,8 @@ class ChainIntelMonitor:
         if len({event.key for event in batch}) != len(batch):
             raise ValueError("block batch contains duplicate event identities")
 
+        if header.timestamp > now + 60:
+            raise ValueError("block timestamp is too far in the future")
         stale = now > header.timestamp + self.max_observation_age_seconds
         current = self._headers.get(header.number)
         if current is not None and current.block_hash.lower() == header.block_hash.lower():
@@ -291,6 +294,8 @@ class ChainIntelMonitor:
             if header.chain_id != tip.chain_id:
                 raise ValueError("a monitor instance cannot mix chain IDs")
             if header.number == tip.number + 1 and header.parent_hash.lower() == tip.block_hash.lower():
+                if header.timestamp <= tip.timestamp:
+                    raise ValueError("block timestamp must increase beyond its parent")
                 self._headers[header.number] = header
             else:
                 parent = next(
@@ -304,6 +309,8 @@ class ChainIntelMonitor:
                     raise ValueError("block parent is unknown; refusing unanchored chain data")
                 if header.number != parent.number + 1:
                     raise ValueError("block number does not follow its canonical parent")
+                if header.timestamp <= parent.timestamp:
+                    raise ValueError("block timestamp must increase beyond its parent")
                 for height in sorted(
                     (height for height in self._headers if height > parent.number),
                     reverse=True,
