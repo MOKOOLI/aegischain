@@ -190,6 +190,7 @@ def test_execution_metadata_is_allowlisted_and_bounded(tmp_path):
     assert metadata["execution_boundary"] == "in_process_trusted"
     assert metadata["isolation_status"] == "not_isolated"
     assert len(metadata["invocation_digest"]) == 64
+    assert len(metadata["manifest_digest"]) == 64
     assert "secret_token" not in metadata
     assert "rpc_url" not in metadata
     assert "long_value" not in metadata
@@ -531,6 +532,7 @@ def test_parent_attests_successful_bubblewrap_execution_and_runtime_config_diges
     assert metadata["isolation_status"] == "established"
     assert len(metadata["invocation_digest"]) == 64
     assert len(metadata["runtime_config_digest"]) == 64
+    assert len(metadata["manifest_digest"]) == 64
     assert "secret" not in metadata
 
 
@@ -634,4 +636,16 @@ def test_runtime_config_digest_changes_when_sandbox_policy_changes(tmp_path, mon
     first_meta = first.to_dict()["executions"][0]["execution_metadata"]
     second_meta = second.to_dict()["executions"][0]["execution_metadata"]
     assert first_meta["runtime_config_digest"] != second_meta["runtime_config_digest"]
+    assert first_meta["invocation_digest"] != second_meta["invocation_digest"]
+
+
+def test_invocation_digest_changes_when_validated_manifest_changes(tmp_path):
+    first_manifest = manifest()
+    second_manifest = manifest()
+    second_manifest["authorization"]["scope_description"] = "Different authorized local fixture"
+    first = run_assessment(first_manifest, tmp_path, [FixtureAdapter("manifest-bound")])
+    second = run_assessment(second_manifest, tmp_path, [FixtureAdapter("manifest-bound")])
+    first_meta = first.to_dict()["executions"][0]["execution_metadata"]
+    second_meta = second.to_dict()["executions"][0]["execution_metadata"]
+    assert first_meta["manifest_digest"] != second_meta["manifest_digest"]
     assert first_meta["invocation_digest"] != second_meta["invocation_digest"]
