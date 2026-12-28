@@ -155,3 +155,27 @@ def test_adapter_executes_only_when_web_api_module_is_enabled(tmp_path):
     assert result.status is AdapterStatus.COMPLETED
     assert any(item.rule_id == "API-AUTH-001" for item in result.findings)
     assert result.execution_metadata["network"] == "disabled"
+
+
+
+def test_repeated_query_credentials_produce_distinct_findings(tmp_path):
+    path = write_json(tmp_path, "openapi.json", {
+        "openapi": "3.0.3",
+        "paths": {
+            "/one": {"get": {"parameters": [{"name": "token", "in": "query"}]}},
+            "/two": {"post": {"parameters": [{"name": "token", "in": "query"}]}},
+        },
+    })
+    findings = [item for item in inspect_api_file(path) if item.rule_id == "API-AUTH-002"]
+    assert len(findings) == 2
+    assert len({item.fingerprint for item in findings}) == 2
+
+
+def test_multiple_wildcard_cors_settings_remain_distinct(tmp_path):
+    path = write_json(tmp_path, "server-config.json", {
+        "service_a": {"allowed_origins": "*"},
+        "service_b": {"allow_origins": "*"},
+    })
+    findings = [item for item in inspect_api_file(path) if item.rule_id == "API-CORS-001"]
+    assert len(findings) == 2
+    assert len({item.fingerprint for item in findings}) == 2
