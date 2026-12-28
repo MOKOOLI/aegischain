@@ -66,7 +66,7 @@ class AssessmentResult:
     target_count: int
     target_kinds: tuple[str, ...]
     execution_status: str
-    coverage: Mapping[str, str>
+    coverage: Mapping[str, str]
     executions: tuple[AdapterExecution, ...]
     findings: tuple[Finding, ...]
 
