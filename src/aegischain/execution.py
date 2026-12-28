@@ -26,6 +26,7 @@ _METADATA_ALLOWLIST = frozenset({
     "pqc_reference", "target_commit", "tool_version", "config_digest",
     "invocation_digest", "blocks_considered", "components_considered", "model", "anomaly_method",
     "datasets_considered", "rows_analyzed", "features_analyzed", "model_version",
+    "nodes_analyzed", "edges_analyzed", "components_analyzed", "graph_model",
 })
 _MAX_ARTIFACT_REFS = 100
 _MAX_ARTIFACT_REF_CHARS = 512
