@@ -17,7 +17,8 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 | DeFi and cross-chain | Oracle assumptions, bridge message validation, replay and validator risks | Planned |
 | AI and LLM security | Prompt-injection testing, RAG boundaries, agent/tool authorization | Planned |
 | Application and cloud security | API, container, Kubernetes, CI/CD and supply-chain checks | Planned |
-| Cryptographic agility | Algorithm inventory and post-quantum migration readiness | Research/planned |\n| Data science and ML | Dataset profiling, robust anomaly detection, distribution drift, optional Isolation Forest | Initial local adapter |
+| Cryptographic agility | Algorithm inventory and post-quantum migration readiness | Research/planned |
+| Data science and ML | Dataset profiling, robust anomaly detection, distribution drift, optional Isolation Forest | Initial local adapter |
 
 ## Engineering principles
 
@@ -26,7 +27,9 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 - **Safe by default:** local-only vulnerable fixtures; no unauthorized scanning, exploitation, or transaction submission.
 - **Reproducibility:** record commit SHA, tool versions, test command, and artifacts.
 - **No secrets:** never commit private keys, seed phrases, tokens, credentials, or production data.
-- **Modular architecture:** domain-specific analyzers share a common finding and evidence model.\n- **Privacy-aware analytics:** local datasets are bounded and read-only; raw cell values are never copied into findings.\n- **Model humility:** ML scores are unverified signals, not proof of fraud, compromise, or causation.
+- **Modular architecture:** domain-specific analyzers share a common finding and evidence model.
+- **Privacy-aware analytics:** local datasets are bounded and read-only; raw cell values are never copied into findings.
+- **Model humility:** ML scores are unverified signals, not proof of fraud, compromise, or causation.
 
 ## Initial smart-contract lab
 
