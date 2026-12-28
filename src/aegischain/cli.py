@@ -73,13 +73,19 @@ def main() -> int:
 
     if args.command == "sandbox-doctor":
         probe = (
-            "import json,pathlib,socket; "
-            "p=pathlib.Path('/workspace/.aegis-sandbox-write-probe'); "
-            "writable=False; "
-            "\\ntry: p.write_text('probe'); writable=True; p.unlink()"
-            "\\nexcept OSError: pass; "
-            "print(json.dumps({'interfaces':sorted({name for _,name in socket.if_nameindex()}),"
-            "'workspace_read_only':not writable},sort_keys=True))"
+            "import json\n"
+            "import pathlib\n"
+            "import socket\n"
+            "p=pathlib.Path('/workspace/.aegis-sandbox-write-probe')\n"
+            "writable=False\n"
+            "try:\n"
+            "    p.write_text('probe')\n"
+            "    writable=True\n"
+            "    p.unlink()\n"
+            "except OSError:\n"
+            "    pass\n"
+            "print(json.dumps({'interfaces': sorted({name for _, name in socket.if_nameindex()}), "
+            "'workspace_read_only': not writable}, sort_keys=True))\n"
         )
         try:
             with tempfile.TemporaryDirectory(prefix="aegis-sandbox-doctor-") as workspace:
