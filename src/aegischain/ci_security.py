@@ -19,7 +19,7 @@ MAX_FILE_BYTES = 1_000_000
 WORKFLOW_SUFFIXES = {".yml", ".yaml"}
 SOURCE_SUFFIXES = {".py", ".js", ".ts", ".go", ".java", ".kt", ".json", ".toml", ".env", ".yaml", ".yml"}
 SHA_PIN = re.compile(r"^[0-9a-f]{40}$", re.I)
-ACTION_USE = re.compile(r"^\s*uses:\s*([^\s#]+)", re.I)
+ACTION_USE = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s#]+)", re.I)
 SECRET_PATTERNS = (
     ("CI-SECRET-001", re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "AWS access-key identifier"),
     ("CI-SECRET-002", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"), "GitHub token-like value"),
