@@ -1,0 +1,392 @@
+"""Local graph analytics for blockchain, dependency, and service edge lists.
+
+The adapter builds a bounded directed graph from explicitly scoped CSV files.
+It computes deterministic structural features and optional Isolation Forest
+scores. Raw node identifiers are represented by stable SHA-256 pseudonyms in
+findings; all automated signals remain unverified.
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import math
+from pathlib import Path
+import statistics
+
+from .adapter import AdapterContext, AdapterResult, AdapterStatus, SecurityAdapter
+from .data_intelligence import MAX_DATASET_BYTES, MAX_FINDINGS_PER_DATASET
+from .finding import EvidenceLocation, Finding, stable_fingerprint
+
+MAX_GRAPH_FILES = 20
+MAX_GRAPH_EDGES = 25_000
+MAX_GRAPH_NODES = 10_000
+MAX_NODE_ID_CHARS = 256
+PAGERANK_ITERATIONS = 30
+PAGERANK_DAMPING = 0.85
+
+
+class GraphInputError(ValueError):
+    """An edge-list file is malformed or exceeds declared resource bounds."""
+
+
+def _node_fingerprint(node: str) -> str:
+    return hashlib.sha256(node.encode("utf-8")).hexdigest()[:16]
+
+
+def _read_edge_list(path: Path) -> tuple[list[tuple[str, str, int]], int, int]:
+    if path.is_symlink() or not path.is_file():
+        raise GraphInputError("edge list is not a regular file")
+    try:
+        if path.stat().st_size > MAX_DATASET_BYTES:
+            raise GraphInputError("edge list exceeds byte limit")
+        raw = path.read_bytes()
+        if len(raw) > MAX_DATASET_BYTES:
+            raise GraphInputError("edge list exceeds byte limit")
+        text = raw.decode("utf-8-sig")
+    except (OSError, UnicodeError):
+        raise GraphInputError("edge list cannot be read as bounded UTF-8") from None
+
+    edges: list[tuple[str, str, int]] = []
+    seen: set[tuple[str, str]] = set()
+    duplicates = 0
+    self_loops = 0
+    nodes: set[str] = set()
+    try:
+        reader = csv.DictReader(io.StringIO(text, newline=""))
+        if not reader.fieldnames or not {"source", "target"}.issubset(reader.fieldnames):
+            raise GraphInputError("edge list requires source and target columns")
+        if len(set(reader.fieldnames)) != len(reader.fieldnames):
+            raise GraphInputError("edge list has duplicate column names")
+        for index, row in enumerate(reader):
+            if index >= MAX_GRAPH_EDGES:
+                raise GraphInputError("edge list exceeds edge limit")
+            source = (row.get("source") or "").strip()
+            target = (row.get("target") or "").strip()
+            if not source or not target or len(source) > MAX_NODE_ID_CHARS or len(target) > MAX_NODE_ID_CHARS:
+                raise GraphInputError("edge contains an empty or oversized node identifier")
+            if any(ord(char) < 32 for char in source + target):
+                raise GraphInputError("edge contains control characters")
+            nodes.update((source, target))
+            if len(nodes) > MAX_GRAPH_NODES:
+                raise GraphInputError("graph exceeds node limit")
+            if source == target:
+                self_loops += 1
+            key = (source, target)
+            if key in seen:
+                duplicates += 1
+            else:
+                seen.add(key)
+            edges.append((source, target, index + 2))
+    except csv.Error:
+        raise GraphInputError("edge list CSV structure is malformed") from None
+    if not edges:
+        raise GraphInputError("edge list contains no edges")
+    return edges, duplicates, self_loops
+
+
+def _graph_features(
+    edges: list[tuple[str, str, int]],
+) -> tuple[dict[str, tuple[int, int, float]], int]:
+    nodes = sorted({node for source, target, _ in edges for node in (source, target)})
+    outgoing: dict[str, set[str]] = {node: set() for node in nodes}
+    incoming: dict[str, set[str]] = {node: set() for node in nodes}
+    for source, target, _ in edges:
+        outgoing[source].add(target)
+        incoming[target].add(source)
+
+    count = len(nodes)
+    ranks = {node: 1.0 / count for node in nodes}
+    for _ in range(PAGERANK_ITERATIONS):
+        dangling = sum(ranks[node] for node in nodes if not outgoing[node])
+        updated = {
+            node: (1.0 - PAGERANK_DAMPING) / count + PAGERANK_DAMPING * dangling / count
+            for node in nodes
+        }
+        for source in nodes:
+            neighbors = outgoing[source]
+            if not neighbors:
+                continue
+            contribution = PAGERANK_DAMPING * ranks[source] / len(neighbors)
+            for target in sorted(neighbors):
+                updated[target] += contribution
+        delta = sum(abs(updated[node] - ranks[node]) for node in nodes)
+        ranks = updated
+        if delta < 1e-12:
+            break
+
+    undirected: dict[str, set[str]] = {node: set() for node in nodes}
+    for source, target, _ in edges:
+        undirected[source].add(target)
+        undirected[target].add(source)
+
+    visited: set[str] = set()
+    components = 0
+    for start in nodes:
+        if start in visited:
+            continue
+        components += 1
+        stack = [start]
+        visited.add(start)
+        while stack:
+            current = stack.pop()
+            for neighbor in sorted(undirected[current]):
+                if neighbor not in visited:
+                    visited.add(neighbor)
+                    stack.append(neighbor)
+
+    features = {
+        node: (len(incoming[node]), len(outgoing[node]), ranks[node])
+        for node in nodes
+    }
+    return features, components
+
+
+def _robust_feature_scores(values: list[float]) -> list[float]:
+    median = statistics.median(values)
+    deviations = [abs(value - median) for value in values]
+    mad = statistics.median(deviations)
+    if mad > 0:
+        return [0.67448975 * (value - median) / mad for value in values]
+    ordered = sorted(values)
+    if len(ordered) >= 4:
+        half = len(ordered) // 2
+        q1 = statistics.median(ordered[:half])
+        q3 = statistics.median(ordered[(len(ordered) + 1) // 2 :])
+        iqr = q3 - q1
+        if iqr > 0:
+            return [(value - median) / (iqr / 1.349) for value in values]
+    return [math.copysign(10.0, value - median) if value != median else 0.0 for value in values]
+
+
+def _finding(
+    *,
+    path: str,
+    row: int | None,
+    node: str | None,
+    rule_id: str,
+    title: str,
+    description: str,
+    severity: str,
+    confidence: str,
+    evidence: str,
+    remediation: str,
+) -> Finding:
+    node_hash = _node_fingerprint(node) if node is not None else None
+    locations = (EvidenceLocation(
+        source_file=path,
+        start_line=row if row is not None else 1,
+        end_line=row if row is not None else 1,
+        element_type="graph_node" if node is not None else "edge_list",
+        element_name=f"sha256:{node_hash}" if node_hash else None,
+    ),)
+    return Finding(
+        schema_version="1.0",
+        fingerprint=stable_fingerprint("graph_intelligence", rule_id, title, locations),
+        analyzer="graph_intelligence",
+        analyzer_version="0.1.0",
+        rule_id=rule_id,
+        title=title,
+        description=description,
+        severity=severity,
+        confidence=confidence,
+        verification="unverified",
+        locations=locations,
+        evidence=(evidence,),
+        remediation=remediation,
+    )
+
+
+def analyze_graph(
+    path: Path,
+    workspace_root: Path,
+    edges: list[tuple[str, str, int]],
+    duplicate_count: int,
+    self_loop_count: int,
+    model_tracker: set[str] | None = None,
+) -> tuple[Finding, ...]:
+    relative = path.resolve().relative_to(workspace_root.resolve()).as_posix()
+    features, components = _graph_features(edges)
+    findings: list[Finding] = []
+
+    if duplicate_count:
+        findings.append(_finding(
+            path=relative, row=None, node=None, rule_id="GRAPH-DUPLICATE-EDGES",
+            title="Duplicate directed edges detected",
+            description="Repeated source-target relationships may inflate graph statistics or indicate duplicate event ingestion.",
+            severity="low", confidence="high",
+            evidence=f"{duplicate_count} duplicate directed edges among {len(edges)} input rows; node identifiers omitted.",
+            remediation="Confirm whether repeated edges represent distinct events or duplicated records; deduplicate using event identity when appropriate.",
+        ))
+
+    if self_loop_count:
+        findings.append(_finding(
+            path=relative, row=None, node=None, rule_id="GRAPH-SELF-LOOPS",
+            title="Self-referential graph edges detected",
+            description="One or more edges point from a node to itself; this may be valid in some domains but can distort graph interpretation.",
+            severity="informational", confidence="high",
+            evidence=f"{self_loop_count} self-loop edges detected; node identifiers omitted.",
+            remediation="Review domain semantics and exclude or retain self-loops according to a documented graph model.",
+        ))
+
+    nodes = sorted(features)
+    total_degrees = [features[node][0] + features[node][1] for node in nodes]
+    if len(nodes) >= 8:
+        degree_scores = _robust_feature_scores([math.log1p(value) for value in total_degrees])
+        for index, score in enumerate(degree_scores):
+            if abs(score) >= 3.5:
+                node = nodes[index]
+                in_degree, out_degree, rank = features[node]
+                findings.append(_finding(
+                    path=relative, row=None, node=node, rule_id="GRAPH-HIGH-DEGREE-ANOMALY",
+                    title="Unusual graph connectivity",
+                    description="A node has unusually high or low connectivity relative to this graph; hubs may be benign and require contextual interpretation.",
+                    severity="medium", confidence="low",
+                    evidence=f"node_sha256={_node_fingerprint(node)}; in_degree={in_degree}; out_degree={out_degree}; pagerank={rank:.6f}; robust_score={score:.3f}.",
+                    remediation="Correlate the node with asset ownership, time windows, transaction context, and independent security evidence.",
+                ))
+
+    if len(nodes) >= 8:
+        matrix = [
+            [math.log1p(features[node][0]), math.log1p(features[node][1]), features[node][2]]
+            for node in nodes
+        ]
+        labels: list[int] | None = None
+        method = "robust_mad"
+        try:
+            from sklearn.ensemble import IsolationForest  # type: ignore[import-not-found]
+
+            model = IsolationForest(
+                n_estimators=100,
+                contamination="auto",
+                random_state=42,
+                max_samples=min(256, len(matrix)),
+                n_jobs=1,
+            )
+            labels = model.fit_predict(matrix).tolist()
+            scores = (-model.score_samples(matrix)).tolist()
+            method = "isolation_forest"
+        except ImportError:
+            labels = None
+        except (ValueError, FloatingPointError):
+            labels = None
+
+        if labels is None:
+            per_feature = [
+                _robust_feature_scores([row[column] for row in matrix])
+                for column in range(3)
+            ]
+            scores = [
+                max(abs(per_feature[column][index]) for column in range(3))
+                for index in range(len(nodes))
+            ]
+            labels = [-1 if score >= 3.5 else 1 for score in scores]
+
+        if model_tracker is not None:
+            model_tracker.add(method)
+        for index, label in enumerate(labels):
+            if label != -1:
+                continue
+            node = nodes[index]
+            in_degree, out_degree, rank = features[node]
+            findings.append(_finding(
+                path=relative, row=None, node=node, rule_id="GRAPH-ML-STRUCTURAL-ANOMALY",
+                title="Unusual graph structure",
+                description="An unsupervised model marked this node's structural feature vector as unusual relative to the supplied graph; this is not evidence of malicious activity.",
+                severity="medium", confidence="low",
+                evidence=f"model={method}; node_sha256={_node_fingerprint(node)}; in_degree={in_degree}; out_degree={out_degree}; pagerank={rank:.6f}; anomaly_score={scores[index]:.6f}.",
+                remediation="Review graph construction, entity resolution, domain context, and independent evidence before assigning risk.",
+            ))
+
+    if components > 1:
+        findings.append(_finding(
+            path=relative, row=None, node=None, rule_id="GRAPH-MULTIPLE-COMPONENTS",
+            title="Multiple disconnected graph components",
+            description="The edge list contains disconnected components; this may indicate separate legitimate sub-networks or incomplete ingestion.",
+            severity="informational", confidence="high",
+            evidence=f"{components} weakly connected components across {len(nodes)} nodes and {len(edges)} edges.",
+            remediation="Confirm expected network boundaries and ingestion completeness before interpreting component separation as risk.",
+        ))
+
+    return tuple(findings[:MAX_FINDINGS_PER_DATASET])
+
+
+class GraphIntelligenceAdapter(SecurityAdapter):
+    """Read-only directed graph analytics for explicitly scoped local edge lists."""
+
+    name = "graph-intelligence"
+    version = "0.1.0"
+    domain = "graph_intelligence"
+    supported_target_kinds = frozenset({"repository", "source", "config", "artifact"})
+
+    def analyze(self, context: AdapterContext) -> AdapterResult:
+        candidates: set[Path] = set()
+        for target in context.target_paths:
+            if target.is_file() and target.suffix.lower() == ".csv":
+                candidates.add(target)
+            elif target.is_dir():
+                for path in target.rglob("*.edges.csv"):
+                    if path.is_symlink():
+                        continue
+                    try:
+                        resolved = path.resolve(strict=True)
+                    except (OSError, RuntimeError):
+                        continue
+                    if resolved.is_relative_to(context.workspace_root):
+                        candidates.add(resolved)
+                    if len(candidates) >= MAX_GRAPH_FILES + 1:
+                        break
+
+        findings: list[Finding] = []
+        failures = 0
+        nodes_analyzed = 0
+        edges_analyzed = 0
+        components_analyzed = 0
+        models: set[str] = set()
+        for path in sorted(candidates)[:MAX_GRAPH_FILES]:
+            try:
+                edges, duplicates, self_loops = _read_edge_list(path)
+                features, components = _graph_features(edges)
+                nodes_analyzed += len(features)
+                edges_analyzed += len(edges)
+                components_analyzed += components
+                findings.extend(analyze_graph(
+                    path, context.workspace_root, edges, duplicates, self_loops, models
+                ))
+            except GraphInputError:
+                failures += 1
+
+        status = (
+            AdapterStatus.SKIPPED if not candidates
+            else AdapterStatus.PARTIAL if failures or len(candidates) > MAX_GRAPH_FILES
+            else AdapterStatus.COMPLETED
+        )
+        limitations = [
+            "CSV edge lists only; no live RPC, blockchain provider, network capture, database, or graph database connection.",
+            "Graph metrics describe the supplied edge list and cannot establish entity identity, transaction intent, or malicious behavior.",
+            "Isolation Forest is optional and uses the same pinned scikit-learn extra as the data-intelligence adapter; a robust MAD baseline is used otherwise.",
+            "No temporal graph modeling, community detection, graph neural networks, supervised labels, or automated blocking is implemented.",
+            "Node identifiers are pseudonymized in findings; the original edge list remains local and is not modified.",
+            "All findings are unverified and require domain review.",
+        ]
+        if failures:
+            limitations.append(f"{failures} edge-list file(s) were malformed or exceeded parser bounds; coverage is partial.")
+        if not candidates:
+            limitations.append("No eligible edge-list CSV files were found; directory discovery currently selects files ending in .edges.csv.")
+        return AdapterResult(
+            adapter_name=self.name,
+            adapter_version=self.version,
+            domain=self.domain,
+            status=status,
+            findings=tuple(findings),
+            limitations=tuple(limitations),
+            execution_metadata={
+                "mode": "local_graph_analytics",
+                "network": "disabled",
+                "datasets_considered": str(min(len(candidates), MAX_GRAPH_FILES)),
+                "nodes_analyzed": str(nodes_analyzed),
+                "edges_analyzed": str(edges_analyzed),
+                "components_analyzed": str(components_analyzed),
+                "graph_model": ",".join(sorted(models)) if models else "not_run",
+            },
+        )
