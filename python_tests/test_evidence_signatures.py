@@ -119,6 +119,9 @@ def test_cli_signs_and_verifies_detached_signature_without_overwriting(tmp_path,
     assert json.loads(capsys.readouterr().out)["signature_created"] is True
     assert signature_path.stat().st_mode & 0o777 == 0o600
 
+    assert cli_main() == 2
+    assert "output path" in capsys.readouterr().err
+
     monkeypatch.setattr(
         "sys.argv",
         [
