@@ -6,6 +6,7 @@ import argparse
 import json
 import sys
 import tempfile
+import stat
 
 from .manifest import load_manifest
 from .report import write_report
@@ -21,7 +22,7 @@ from .sandboxed_adapters import (
     model_robustness_sandbox_adapter,
 )
 from .evidence_provenance import verify_evidence_manifest
-from .secure_io import read_regular_file_nofollow
+from .secure_io import read_regular_file_nofollow, write_regular_file_exclusive_nofollow
 from .chain_integrity import ChainSnapshotError, audit_chain_snapshot
 from .sandbox import SandboxError, SandboxPolicy, run_sandboxed
 
@@ -44,6 +45,16 @@ def main() -> int:
     doctor.add_argument("--sandbox-bwrap", help="optional absolute bubblewrap executable path")
     chain = commands.add_parser("audit-chain-snapshot", help="audit a local block-header snapshot without network access")
     chain.add_argument("--input", required=True, help="path to a local JSON snapshot")
+    sign_evidence = commands.add_parser("sign-evidence", help="sign a verified evidence manifest with an Ed25519 private key")
+    sign_evidence.add_argument("--manifest", required=True, help="path to evidence-manifest.json")
+    sign_evidence.add_argument("--private-key", required=True, help="unencrypted PEM Ed25519 private key; file must not be group/world accessible")
+    sign_evidence.add_argument("--signature-output", required=True, help="new detached signature output path; existing files are never overwritten")
+    sign_evidence.add_argument("--workspace-root", help="optional root used to rehash evidence artifacts before signing")
+    verify_signature = commands.add_parser("verify-evidence-signature", help="verify manifest integrity and its detached Ed25519 signature")
+    verify_signature.add_argument("--manifest", required=True, help="path to evidence-manifest.json")
+    verify_signature.add_argument("--signature", required=True, help="detached signature JSON")
+    verify_signature.add_argument("--public-key", required=True, help="trusted PEM Ed25519 public key")
+    verify_signature.add_argument("--workspace-root", help="optional root used to rehash evidence artifacts")
     verify = commands.add_parser("verify-evidence", help="verify the linked integrity chain in an evidence manifest")
     verify.add_argument("--manifest", required=True, help="path to evidence-manifest.json")
     verify.add_argument("--workspace-root", default=".", help="root used to resolve and verify every hashed evidence artifact")
@@ -147,6 +158,56 @@ def main() -> int:
         except (OSError, ValueError, UnicodeError, json.JSONDecodeError, RecursionError, ChainSnapshotError):
             print(json.dumps({"snapshot_status": "invalid", "error": "invalid snapshot input"}, sort_keys=True))
             return 2
+
+    if args.command == "sign-evidence":
+        try:
+            from .evidence_signatures import load_ed25519_private_key, sign_evidence_manifest, serialize_evidence_signature
+
+            key_path = args.private_key
+            key_info = __import__("os").stat(key_path, follow_symlinks=False)
+            if not stat.S_ISREG(key_info.st_mode) or stat.S_IMODE(key_info.st_mode) & 0o077:
+                raise ValueError("private key must be a regular file with owner-only permissions")
+            raw_manifest = read_regular_file_nofollow(args.manifest, max_bytes=1_000_000)
+            manifest = json.loads(raw_manifest.decode("utf-8"), object_pairs_hook=_unique_json_object)
+            if args.workspace_root is not None and not verify_evidence_manifest(manifest, workspace_root=args.workspace_root):
+                raise ValueError("manifest or workspace evidence validation failed")
+            private_pem = read_regular_file_nofollow(key_path, max_bytes=16_384)
+            private_key = load_ed25519_private_key(private_pem)
+            envelope = sign_evidence_manifest(manifest, private_key)
+            write_regular_file_exclusive_nofollow(
+                args.signature_output,
+                serialize_evidence_signature(envelope).encode("utf-8"),
+                mode=0o600,
+            )
+        except ImportError:
+            print("evidence signing requires the optional 'signatures' dependency", file=sys.stderr)
+            return 2
+        except (OSError, ValueError, UnicodeError, json.JSONDecodeError, RecursionError):
+            print("evidence signing failed: invalid manifest, key, or output path", file=sys.stderr)
+            return 2
+        print(json.dumps({"signature_created": True, "key_id": envelope["key_id"]}, sort_keys=True))
+        return 0
+
+    if args.command == "verify-evidence-signature":
+        try:
+            from .evidence_signatures import load_ed25519_public_key, verify_evidence_signature
+
+            raw_manifest = read_regular_file_nofollow(args.manifest, max_bytes=1_000_000)
+            manifest = json.loads(raw_manifest.decode("utf-8"), object_pairs_hook=_unique_json_object)
+            raw_signature = read_regular_file_nofollow(args.signature, max_bytes=16_384)
+            envelope = json.loads(raw_signature.decode("utf-8"), object_pairs_hook=_unique_json_object)
+            public_pem = read_regular_file_nofollow(args.public_key, max_bytes=16_384)
+            public_key = load_ed25519_public_key(public_pem)
+            verified = verify_evidence_signature(manifest, envelope, public_key)
+            if verified and args.workspace_root is not None:
+                verified = verify_evidence_manifest(manifest, workspace_root=args.workspace_root)
+        except ImportError:
+            print("evidence signature verification requires the optional 'signatures' dependency", file=sys.stderr)
+            return 2
+        except (OSError, ValueError, UnicodeError, json.JSONDecodeError, RecursionError):
+            verified = False
+        print(json.dumps({"signature_verified": verified}, sort_keys=True))
+        return 0 if verified else 2
 
     if args.command == "verify-evidence":
         try:
