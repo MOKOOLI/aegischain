@@ -1,0 +1,77 @@
+import io
+import json
+
+from aegischain.adapter import AdapterContext
+from aegischain.sandbox_worker import main
+
+
+class _Input:
+    def __init__(self, payload: bytes):
+        self.buffer = io.BytesIO(payload)
+
+
+def _manifest():
+    return {
+        "schema_version": "1.0",
+        "assessment_id": "worker-test",
+        "authorization": {
+            "authorized": True,
+            "scope_description": "Owned synthetic model robustness fixture",
+        },
+        "targets": [{"kind": "repository", "path": "datasets"}],
+        "modules": {"data_science_ml": True},
+    }
+
+
+def test_worker_executes_only_its_allowlisted_adapter(tmp_path, monkeypatch, capsys):
+    datasets = tmp_path / "datasets"
+    datasets.mkdir()
+    (datasets / "model.robustness.csv").write_text(
+        "y_true,clean_score,perturbed_score\n0,0.1,0.1\n0,0.2,0.7\n1,0.8,0.4\n1,0.9,0.9\n",
+        encoding="utf-8",
+    )
+    manifest = _manifest()
+    context = AdapterContext.from_manifest(manifest, tmp_path)
+    monkeypatch.setattr(
+        AdapterContext,
+        "from_manifest",
+        classmethod(lambda cls, payload, workspace: context),
+    )
+    request = {
+        "protocol_version": "1.0",
+        "assessment_id": "worker-test",
+        "target_scope": [{"kind": "repository", "path": "datasets"}],
+        "manifest": manifest,
+    }
+    monkeypatch.setattr("sys.stdin", _Input(json.dumps(request).encode()))
+    assert main() == 0
+    response = json.loads(capsys.readouterr().out)
+    assert response["protocol_version"] == "1.0"
+    assert response["status"] == "completed"
+    assert response["execution_metadata"]["robustness_flip_rate"] == "0.500000"
+
+
+def test_worker_rejects_target_scope_mismatch_without_leaking_details(monkeypatch, capsys):
+    request = {
+        "protocol_version": "1.0",
+        "assessment_id": "worker-test",
+        "target_scope": [{"kind": "repository", "path": "../outside"}],
+        "manifest": _manifest(),
+    }
+    monkeypatch.setattr("sys.stdin", _Input(json.dumps(request).encode()))
+    assert main() == 2
+    output = capsys.readouterr().out
+    response = json.loads(output)
+    assert response["status"] == "failed"
+    assert "../outside" not in output
+    assert "traceback" not in output.lower()
+
+
+def test_worker_rejects_duplicate_json_keys(monkeypatch, capsys):
+    monkeypatch.setattr(
+        "sys.stdin",
+        _Input(b'{"protocol_version":"1.0","protocol_version":"1.0"}'),
+    )
+    assert main() == 2
+    response = json.loads(capsys.readouterr().out)
+    assert response["status"] == "failed"
