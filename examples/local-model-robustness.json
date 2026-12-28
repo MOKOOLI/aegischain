@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "assessment_id": "local-model-robustness",
+  "authorization": {
+    "authorized": true,
+    "scope_description": "Locally owned synthetic paired clean and perturbed classifier scores"
+  },
+  "targets": [
+    {"kind": "repository", "path": "examples/datasets/synthetic-classifier.robustness.csv"}
+  ],
+  "modules": {
+    "data_science_ml": true
+  }
+}
