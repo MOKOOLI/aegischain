@@ -30,17 +30,17 @@ No RPC provider, wallet, signing key, external scanning, or transaction submissi
 - `modules/chain-intel`: authorized, read-only event and transaction intelligence.
 - `modules/ai-security`: LLM, RAG, and agent threat testing.
 - `modules/appsec`: API, dependency, container, and cloud posture checks.
-- `modules/crypto-agility`: cryptographic inventory and post-quantum migration assessment.
+- `modules/crypto-agility`: cryptographic inventory and post-quantum migration assessment.\n- `modules/data-intelligence`: bounded dataset profiling, anomaly scoring, and drift analysis with optional local ML dependencies.
 - `services/api`: optional FastAPI interface.
 - `apps/console`: optional web console.
 
-These are architectural directions, not implemented capabilities.
+These are architectural directions unless a corresponding implementation, tests, and CI evidence are linked. The first local CSV data-intelligence adapter is implemented in `src/aegischain/data_intelligence.py`.
 
 ## Finding schema and Slither adapter
 
 The initial Python package under `src/aegischain/` defines a versioned finding object, evidence locations, and deterministic fingerprints. `slither_json` imports Slither detector output as untrusted input, applies size and field bounds, and marks every imported result `unverified`. It does not execute contracts or independently validate a detector claim. Unit tests cover normalization, stable identity, malformed input, and the rule that a confirmed finding must include evidence.
 
-## Finding lifecycle
+## Data and ML analysis boundary\n\nThe optional `data_science_ml` domain currently supports bounded local CSV profiling, missingness/duplicate/constant-feature signals, population-stability drift signals, robust MAD anomaly scoring, and optional scikit-learn Isolation Forest. Inputs are read-only and bounded; raw cell values are not copied into findings. Model output remains unverified and is not a fraud or attack determination. See [DATA_INTELLIGENCE.md](DATA_INTELLIGENCE.md).\n\n## Finding lifecycle
 
 `collected -> normalized -> triaged -> reproduced -> confirmed | rejected -> remediated -> regression-verified`
 
