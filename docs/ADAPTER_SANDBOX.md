@@ -36,13 +36,14 @@ directories. The executable must live inside one of them.
 This is a Linux namespace sandbox, not a virtual machine or a formal security
 proof. Kernel vulnerabilities, namespace configuration, host resource
 contention, and unsafe runtime mounts remain in the threat model. The runner now has a `SandboxedJSONAdapter` bridge for new or migrated
-specialists. The first built-in migrations are the model-evaluation and model-robustness
-specialists, selectable with `--sandbox-model-evaluation` and/or
-`--sandbox-model-robustness` and explicit `--sandbox-python`,
+specialists. The built-in migrations now include data-intelligence, graph-intelligence,
+model-evaluation, and model-robustness. They are selectable independently with
+`--sandbox-data-intelligence`, `--sandbox-graph-intelligence`,
+`--sandbox-model-evaluation`, and `--sandbox-model-robustness` and explicit `--sandbox-python`,
 `--sandbox-package-root`, plus repeated `--sandbox-runtime-root` arguments. That adapter is replaced with a
 `SandboxedJSONAdapter` only when explicitly selected; if Bubblewrap or the
 requested mounts are unavailable, it fails closed and never falls back to
-in-process execution. Other in-process adapters remain trusted code. See
+in-process execution. Any specialist not explicitly selected remains trusted in-process code. The graph reader uses descriptor-relative no-follow workspace I/O for both static edge lists and temporal event data. See
 [Sandboxed Model Robustness](SANDBOXED_MODEL_ROBUSTNESS.md) and
 [Sandboxed Model Evaluation](SANDBOXED_MODEL_EVALUATION.md). Deployment must
 test user-namespace availability and bubblewrap behavior on the target host;
