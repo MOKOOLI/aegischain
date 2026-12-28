@@ -171,3 +171,26 @@ def test_registry_digest_changes_when_key_is_revoked(tmp_path):
         manifest, envelope, public, registry,
         minimum_registry_version=2,
     )
+
+
+def test_registry_digest_is_independent_of_entry_order():
+    first = {
+        "schema": SCHEMA,
+        "registry_version": 4,
+        "keys": [
+            {"key_id": "b" * 64, "status": "active", "purpose": "evidence-signing"},
+            {"key_id": "a" * 64, "status": "revoked", "purpose": "evidence-signing"},
+        ],
+    }
+    second = {
+        "schema": SCHEMA,
+        "registry_version": 4,
+        "keys": list(reversed(first["keys"])),
+    }
+    assert trusted_registry_digest(first) == trusted_registry_digest(second)
+
+
+def test_invalid_public_key_type_fails_closed(tmp_path):
+    manifest, _, envelope = _fixture(tmp_path)
+    registry = _registry("a" * 64)
+    assert not verify_evidence_signature_with_registry(manifest, envelope, object(), registry)
