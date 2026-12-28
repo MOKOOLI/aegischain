@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
-import {VulnerableVault} from "../contracts/vulnerable/VulnerableVault.sol";
-import {SecureVault} from "../contracts/secure/SecureVault.sol";
+import { VulnerableVault } from "../contracts/vulnerable/VulnerableVault.sol";
+import { SecureVault } from "../contracts/secure/SecureVault.sol";
 
 interface Vm {
     function deal(address account, uint256 newBalance) external;
@@ -39,7 +39,7 @@ contract ReentrantAttacker {
 
     function attack() external payable {
         require(msg.value > 0, "fund attacker");
-        vault.deposit{value: msg.value}();
+        vault.deposit{ value: msg.value }();
         vault.withdraw();
     }
 
@@ -58,7 +58,7 @@ contract ReentrantAttackerAgainstSecure {
     }
 
     function attack() external payable {
-        vault.deposit{value: msg.value}();
+        vault.deposit{ value: msg.value }();
         vault.withdraw();
     }
 
@@ -84,16 +84,16 @@ contract ReentrancyTest is LocalTestBase {
         vm.deal(attacker, 2 ether);
 
         vm.prank(victim);
-        vulnerable.deposit{value: 10 ether}();
+        vulnerable.deposit{ value: 10 ether }();
 
         vm.prank(victim);
-        secure.deposit{value: 10 ether}();
+        secure.deposit{ value: 10 ether }();
     }
 
     function test_VulnerableVaultCanBeDrainedByReentrancy() public {
         ReentrantAttacker exploit = new ReentrantAttacker(vulnerable);
         vm.prank(attacker);
-        exploit.attack{value: 1 ether}();
+        exploit.attack{ value: 1 ether }();
 
         assertEq(address(vulnerable).balance, 0, "vault should be drained in local fixture");
         assertGt(address(exploit).balance, 1 ether, "attacker should profit beyond initial deposit");
@@ -104,7 +104,7 @@ contract ReentrancyTest is LocalTestBase {
         ReentrantAttackerAgainstSecure exploit = new ReentrantAttackerAgainstSecure(secure);
         vm.prank(attacker);
         vm.expectRevert();
-        exploit.attack{value: 1 ether}();
+        exploit.attack{ value: 1 ether }();
 
         assertEq(address(secure).balance, 10 ether, "failed attack must roll back attacker deposit");
         assertEq(secure.balances(victim), 10 ether, "victim balance must remain intact");
