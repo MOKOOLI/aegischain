@@ -436,3 +436,31 @@ def test_cross_domain_correlation_applies_group_and_fingerprint_bounds():
         ))
     many_groups = correlate_cross_domain_findings(executions, many_findings)
     assert len(many_groups) == 100
+
+
+
+def test_cross_domain_correlation_preserves_fingerprint_collisions_across_domains():
+    from dataclasses import replace
+
+    executions = (
+        AdapterExecution(
+            domain="web_api_appsec",
+            adapter_name="api-scanner",
+            adapter_version="1.0",
+            status=AdapterStatus.COMPLETED,
+        ),
+        AdapterExecution(
+            domain="cloud_container",
+            adapter_name="container-scanner",
+            adapter_version="1.0",
+            status=AdapterStatus.COMPLETED,
+        ),
+    )
+    findings = (
+        replace(sample_finding("api-scanner"), fingerprint="same-fingerprint"),
+        replace(sample_finding("container-scanner"), fingerprint="same-fingerprint"),
+    )
+    result = correlate_cross_domain_findings(executions, findings)
+    assert len(result) == 1
+    assert result[0]["finding_count"] == 2
+    assert result[0]["finding_fingerprints"] == ["same-fingerprint", "same-fingerprint"]
