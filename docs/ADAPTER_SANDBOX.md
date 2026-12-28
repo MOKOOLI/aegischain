@@ -13,6 +13,8 @@ and must only receive trusted implementations.
   the target executable are rejected.
 - Only caller-selected runtime directories are mounted read-only.
 - The assessment workspace is mounted read-only at `/workspace`.
+- Optional protocol input is passed through a bounded temporary file descriptor; no shell or inherited stdin is exposed.
+- Host root, home, `/etc`, `/run`, `/proc`, `/sys`, `/dev`, and common container state roots are rejected as runtime mounts.
 - Network, user, PID, IPC, UTS, and other namespaces are unshared through
   bubblewrap's `--unshare-all`; `--unshare-net` is explicit.
 - Linux capabilities are dropped; the environment is cleared and rebuilt from
@@ -33,9 +35,9 @@ directories. The executable must live inside one of them.
 
 This is a Linux namespace sandbox, not a virtual machine or a formal security
 proof. Kernel vulnerabilities, namespace configuration, host resource
-contention, and unsafe runtime mounts remain in the threat model. The current
-runner is a low-level primitive and is **not yet wired into every adapter or
-the assessment orchestrator**. Existing in-process adapters remain trusted
+contention, and unsafe runtime mounts remain in the threat model. The runner now has a `SandboxedJSONAdapter` bridge for new or migrated
+specialists. It is **not yet wired into every existing adapter or the full
+assessment orchestrator**. Existing in-process adapters remain trusted
 code. Deployment must test user-namespace availability and bubblewrap behavior
 on the target host; CI tests validate command construction and fail-closed
 behavior, not a live hostile-code escape assessment.
