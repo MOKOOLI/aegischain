@@ -62,8 +62,11 @@ class AssessmentResult:
     """Immutable aggregate; contains no wall-clock fields, so serialization is stable."""
 
     assessment_id: str
+    scope_description: str
+    target_count: int
+    target_kinds: tuple[str, ...]
     execution_status: str
-    coverage: Mapping[str, str]
+    coverage: Mapping[str, str>
     executions: tuple[AdapterExecution, ...]
     findings: tuple[Finding, ...]
 
@@ -75,6 +78,14 @@ class AssessmentResult:
             "schema_version": "1.0",
             "product": "AegisChain",
             "assessment_id": self.assessment_id,
+            "authorization": {
+                "authorized": True,
+                "scope_description": self.scope_description,
+            },
+            "target_scope": {
+                "target_count": self.target_count,
+                "target_kinds": list(self.target_kinds),
+            },
             "execution_status": self.execution_status,
             "coverage": dict(sorted(self.coverage.items())),
             "executions": [item.to_dict() for item in self.executions],
@@ -259,6 +270,9 @@ def run_assessment(
     )))
     return AssessmentResult(
         assessment_id=context.assessment_id,
+        scope_description=context.manifest["authorization"]["scope_description"],
+        target_count=len(context.target_paths),
+        target_kinds=tuple(sorted(set(context.target_kinds))),
         execution_status=overall,
         coverage=coverage,
         executions=ordered_executions,
