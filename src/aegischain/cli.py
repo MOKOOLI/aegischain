@@ -18,6 +18,15 @@ from .evidence_provenance import verify_evidence_manifest
 from .secure_io import read_regular_file_nofollow
 
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON object key")
+        result[key] = value
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="aegis", description="AegisChain local security assessment tools")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -48,7 +57,7 @@ def main() -> int:
     if args.command == "verify-evidence":
         try:
             raw = read_regular_file_nofollow(args.manifest, max_bytes=1_000_000)
-            payload = json.loads(raw.decode("utf-8"))
+            payload = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
             verified = verify_evidence_manifest(payload)
         except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
             verified = False
