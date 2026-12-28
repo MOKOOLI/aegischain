@@ -169,3 +169,17 @@ def test_partial_or_broken_current_snapshot_does_not_claim_confirmed_reorg():
     assert result["snapshot_status"] == "partial"
     assert result["reorg_detected"] is False
     assert result["reorg_start_height"] is None
+
+
+
+def test_chain_numeric_fields_respect_protocol_width_bounds():
+    oversized_height = _block((1 << 256), "a", "0")
+    with pytest.raises(ChainSnapshotError):
+        audit_chain_snapshot(1, [oversized_height])
+
+    oversized_timestamp = _block(1, "a", "0", timestamp=(1 << 64))
+    with pytest.raises(ChainSnapshotError):
+        audit_chain_snapshot(1, [oversized_timestamp])
+
+    with pytest.raises(ChainSnapshotError):
+        audit_chain_snapshot(1 << 256, [])
