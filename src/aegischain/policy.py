@@ -6,6 +6,8 @@ must authenticate the principal separately and enforce isolation at execution.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
+import json
 from typing import Any, Literal, Mapping
 
 from .approval import ApprovalError, SQLiteNonceStore, verify_and_consume_approval
@@ -35,12 +37,42 @@ class ToolPolicy:
     max_argument_bytes: int = 16_384
     require_approval_for_destructive: bool = True
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.policy_id, str) or not self.policy_id.strip():
+            raise ValueError("policy_id must be a non-empty string")
+        if not isinstance(self.allowed_tools, frozenset) or any(
+            not isinstance(name, str) or not name.strip() for name in self.allowed_tools
+        ):
+            raise ValueError("allowed_tools must be a frozenset of non-empty names")
+        if (
+            isinstance(self.max_argument_bytes, bool)
+            or not isinstance(self.max_argument_bytes, int)
+            or not 1 <= self.max_argument_bytes <= 1_048_576
+        ):
+            raise ValueError("max_argument_bytes must be between 1 and 1048576")
+        if not isinstance(self.require_approval_for_destructive, bool):
+            raise ValueError("require_approval_for_destructive must be boolean")
+
+
+def _canonical_arguments(arguments: dict[str, Any]) -> bytes:
+    try:
+        return json.dumps(
+            arguments,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=True,
+            allow_nan=False,
+        ).encode("utf-8")
+    except (TypeError, ValueError):
+        raise ValueError("arguments are not valid canonical JSON") from None
+
 
 def approval_binding(call: ToolCall, policy: ToolPolicy) -> tuple[str, str]:
-    """Return the exact action and principal/policy scope a signer must approve."""
+    """Bind approval to exact tool, principal, policy, and canonical arguments."""
+    digest = hashlib.sha256(_canonical_arguments(call.arguments)).hexdigest()
     return (
         f"tool.execute:{call.tool_name}",
-        f"policy:{policy.policy_id}|principal:{call.requested_by}",
+        f"policy:{policy.policy_id}|principal:{call.requested_by}|args_sha256:{digest}",
     )
 
 
@@ -69,15 +101,11 @@ def evaluate_tool_call(
         return PolicyDecision("deny", "arguments must be an object", policy.policy_id)
 
     try:
-        import json
+        encoded = _canonical_arguments(call.arguments)
+    except ValueError:
+        return PolicyDecision("deny", "arguments are not valid canonical JSON", policy.policy_id)
 
-        encoded_size = len(
-            json.dumps(call.arguments, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
-        )
-    except (TypeError, ValueError):
-        return PolicyDecision("deny", "arguments are not JSON-serializable", policy.policy_id)
-
-    if encoded_size > policy.max_argument_bytes:
+    if len(encoded) > policy.max_argument_bytes:
         return PolicyDecision("deny", "arguments exceed policy size limit", policy.policy_id)
 
     if call.destructive and policy.require_approval_for_destructive:
