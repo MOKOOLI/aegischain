@@ -82,3 +82,16 @@ def test_rejects_non_array_findings_input(tmp_path):
     findings_path.write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError, match="JSON array"):
         write_report(manifest_path, findings_path, tmp_path / "out")
+
+
+def test_markdown_escapes_untrusted_analyzer_text():
+    payload = finding_payload(
+        title="# injected heading [link](https://evil.invalid)",
+        description="![image](https://evil.invalid/x)",
+        evidence=["<script>alert(1)</script>"],
+    )
+    markdown = render_markdown(build_report(manifest(), [finding_from_dict(payload)]))
+    assert "\\\\#" in markdown
+    assert "\\\\[" in markdown
+    assert "\\\\!" in markdown
+    assert "\\\\<" in markdown
