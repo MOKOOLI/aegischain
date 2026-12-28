@@ -29,7 +29,7 @@ def test_rejects_missing_explicit_authorization():
         validate_manifest(payload)
 
 
-@pytest.mark.parametrize("path", ["https://example.com", "../outside", "/etc/passwd", "\\\\host\\share"])
+@pytest.mark.parametrize("path", ["https://example.com", "../outside", "/etc/passwd", "\\\\host\\share", "..\\\\outside\\\\secret"])
 def test_rejects_remote_or_out_of_scope_targets(path):
     payload = valid_manifest()
     payload["targets"][0]["path"] = path
