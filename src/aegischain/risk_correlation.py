@@ -59,7 +59,7 @@ def correlate_cross_domain_findings(
         if isinstance(name, str) and name.strip() and isinstance(domain, str) and domain.strip():
             domains_by_analyzer[name].add(domain)
 
-    grouped: dict[tuple[str, str], dict[str, tuple[Finding, str]]] = defaultdict(dict)
+    grouped: dict[tuple[str, str], dict[tuple[str, str], tuple[Finding, str]]] = defaultdict(dict)
     for finding in findings:
         domains = domains_by_analyzer.get(finding.analyzer, set())
         if len(domains) != 1:
@@ -69,7 +69,7 @@ def correlate_cross_domain_findings(
         for location in finding.locations:
             path = _safe_source_path(location.source_file)
             if path is not None:
-                grouped[(commit, path)][finding.fingerprint] = (finding, domain)
+                grouped[(commit, path)][(finding.fingerprint, domain)] = (finding, domain)
 
     candidates: list[dict[str, Any]] = []
     for (commit, path), members in grouped.items():
@@ -84,7 +84,10 @@ def correlate_cross_domain_findings(
             "source_commit": None if commit == _ZERO_COMMIT else commit,
             "source_file": path,
             "domains": distinct_domains,
-            "finding_fingerprints": [fingerprint for fingerprint, _ in ordered],
+            "finding_fingerprints": [
+                {"fingerprint": fingerprint, "domain": domain}
+                for (fingerprint, domain), _ in ordered
+            ],
         }
         candidates.append({
             "correlation_id": _canonical_digest(identity),
@@ -97,7 +100,7 @@ def correlate_cross_domain_findings(
             "domains": distinct_domains,
             "finding_count": len(ordered),
             "finding_fingerprints": [
-                fingerprint for fingerprint, _ in ordered[:MAX_FINDINGS_PER_GROUP]
+                fingerprint for (fingerprint, _), _ in ordered[:MAX_FINDINGS_PER_GROUP]
             ],
             "truncated": len(ordered) > MAX_FINDINGS_PER_GROUP,
             "severity_distribution": {
