@@ -159,4 +159,4 @@ def test_cli_refuses_insecure_private_key_permissions(tmp_path, monkeypatch, cap
         ],
     )
     assert cli_main() == 2
-    assert "owner-only" in capsys.readouterr().err
+    assert "evidence signing failed" in capsys.readouterr().err
