@@ -298,3 +298,30 @@ def test_ingest_range_rejects_unbounded_request_before_provider_call():
             NeverCalledSource(), watch_config(), ChainIntelMonitor(finality_depth=2),
             1, 101, now=1_700_000_000, max_blocks=100,
         )
+
+
+
+def test_rejects_block_timestamp_far_in_future():
+    monitor = ChainIntelMonitor()
+    future = header(1, 0x10, 0x00, timestamp=1_800_000_000)
+
+    with pytest.raises(ValueError, match="too far in the future"):
+        monitor.ingest_block(future, [], now=1_700_000_000)
+
+
+def test_rejects_non_monotonic_child_timestamp():
+    monitor = ChainIntelMonitor()
+    first = header(1, 0x10, 0x00, timestamp=1_700_000_010)
+    child = header(2, 0x11, 0x10, timestamp=1_700_000_009)
+    monitor.ingest_block(first, [], now=first.timestamp)
+
+    with pytest.raises(ValueError, match="must increase beyond its parent"):
+        monitor.ingest_block(child, [], now=child.timestamp)
+
+
+def test_risk_signal_reference_includes_decoded_event_name():
+    block = header(1, 0x10, 0x00)
+    signal = derive_risk_signals(event(block, event_name="Upgraded"))[0]
+
+    assert signal.source_event["event_name"] == "Upgraded"
+    assert signal.source_event["block_number"] == block.number
