@@ -192,3 +192,38 @@ def test_runner_kills_process_group_on_timeout(tmp_path, monkeypatch):
     )
     assert result.timed_out is True
     assert killed == [(123457, signal.SIGKILL)]
+
+
+def test_rejects_host_root_runtime_mount(tmp_path):
+    _, executable, workspace, bwrap = setup_paths(tmp_path)
+    with pytest.raises(SandboxError, match="host root or home"):
+        build_bubblewrap_argv(
+            bwrap_path=bwrap,
+            command=[str(executable)],
+            workspace_root=workspace,
+            runtime_roots=["/"],
+        )
+
+
+def test_rejects_sensitive_etc_runtime_mount(tmp_path):
+    _, executable, workspace, bwrap = setup_paths(tmp_path)
+    with pytest.raises(SandboxError, match="sensitive host state"):
+        build_bubblewrap_argv(
+            bwrap_path=bwrap,
+            command=[str(executable)],
+            workspace_root=workspace,
+            runtime_roots=["/etc"],
+        )
+
+
+def test_rejects_oversized_protocol_stdin(tmp_path):
+    runtime, executable, workspace, bwrap = setup_paths(tmp_path)
+    with pytest.raises(SandboxError, match="input limit"):
+        run_sandboxed(
+            [str(executable)],
+            workspace_root=workspace,
+            runtime_roots=[runtime],
+            policy=SandboxPolicy(input_bytes=1024),
+            bwrap_path=bwrap,
+            stdin_bytes=b"x" * 1025,
+        )
