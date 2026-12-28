@@ -3,6 +3,8 @@ import json
 
 import pytest
 
+from aegischain.adapter import AdapterStatus
+from aegischain.execution import AdapterExecution, AssessmentResult, write_assessment_result
 from aegischain.evidence_provenance import (
     build_evidence_manifest,
     serialize_evidence_manifest,
@@ -88,3 +90,37 @@ def test_rejects_invalid_commit_and_limits(tmp_path):
         build_evidence_manifest("a", root, [], source_commit="not-a-commit")
     with pytest.raises(ValueError, match="max_artifact_bytes"):
         build_evidence_manifest("a", root, [], max_artifact_bytes=True)
+
+
+def test_assessment_writer_emits_evidence_manifest(tmp_path):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    (workspace / "trace.json").write_text('{"event":"synthetic"}', encoding="utf-8")
+    result = AssessmentResult(
+        assessment_id="assessment-writer",
+        scope_description="Synthetic local fixture",
+        target_count=1,
+        target_kinds=("artifact",),
+        execution_status="completed",
+        coverage={},
+        executions=(
+            AdapterExecution(
+                domain="data_science_ml",
+                adapter_name="fixture-adapter",
+                adapter_version="1.0",
+                status=AdapterStatus.COMPLETED,
+                evidence_artifacts=("trace.json",),
+            ),
+        ),
+        findings=(),
+    )
+
+    outputs = write_assessment_result(
+        result, tmp_path / "reports", evidence_root=workspace, source_commit="b" * 40
+    )
+
+    assert "evidence-manifest.json" in outputs
+    manifest = json.loads((tmp_path / "reports" / "evidence-manifest.json").read_text())
+    assert manifest["source_commit"] == "b" * 40
+    assert manifest["artifacts"][0]["status"] == "hashed"
+    assert manifest["artifacts"][0]["path"] == "trace.json"
