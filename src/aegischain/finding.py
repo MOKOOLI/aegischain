@@ -38,6 +38,58 @@ class Finding:
     remediation: str | None = None
     target_commit: str | None = None
 
+    def __post_init__(self) -> None:
+        """Enforce the normalized finding contract at every in-process boundary."""
+        if self.schema_version != "1.0":
+            raise ValueError("unsupported finding schema_version")
+        for label, value in (
+            ("fingerprint", self.fingerprint),
+            ("analyzer", self.analyzer),
+            ("rule_id", self.rule_id),
+            ("title", self.title),
+            ("description", self.description),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"finding {label} must be a non-empty string")
+        if self.analyzer_version is not None and not isinstance(self.analyzer_version, str):
+            raise ValueError("finding analyzer_version must be a string or null")
+        if self.severity not in {"critical", "high", "medium", "low", "informational", "unknown"}:
+            raise ValueError("invalid finding severity")
+        if self.confidence not in {"high", "medium", "low", "unknown"}:
+            raise ValueError("invalid finding confidence")
+        if self.verification not in {"unverified", "reproduced", "confirmed", "rejected"}:
+            raise ValueError("invalid finding verification")
+        if not isinstance(self.locations, tuple) or not all(
+            isinstance(item, EvidenceLocation) for item in self.locations
+        ):
+            raise ValueError("finding locations must be a tuple of EvidenceLocation objects")
+        if not isinstance(self.evidence, tuple) or not all(
+            isinstance(item, str) and item.strip() for item in self.evidence
+        ):
+            raise ValueError("finding evidence must be a tuple of non-empty strings")
+        if self.verification == "confirmed" and not self.evidence:
+            raise ValueError("confirmed findings require evidence")
+        for location in self.locations:
+            if location.source_file is not None and not isinstance(location.source_file, str):
+                raise ValueError("location source_file must be a string or null")
+            for label, line in (("start_line", location.start_line), ("end_line", location.end_line)):
+                if line is not None and (type(line) is not int or line < 1):
+                    raise ValueError(f"location {label} must be a positive integer")
+            if (
+                location.start_line is not None and location.end_line is not None
+                and location.end_line < location.start_line
+            ):
+                raise ValueError("location end_line cannot precede start_line")
+            for label, value in (
+                ("element_type", location.element_type),
+                ("element_name", location.element_name),
+            ):
+                if value is not None and not isinstance(value, str):
+                    raise ValueError(f"location {label} must be a string or null")
+        for label, value in (("remediation", self.remediation), ("target_commit", self.target_commit)):
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"finding {label} must be a string or null")
+
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable representation with stable field names."""
         result = asdict(self)
