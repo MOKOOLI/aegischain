@@ -210,3 +210,25 @@ def test_adapter_marks_partial_when_temporal_timestamps_are_invalid(tmp_path):
 
     assert result.status is AdapterStatus.PARTIAL
     assert any("malformed" in item for item in result.limitations)
+
+
+def test_edge_list_reader_rejects_symlinked_parent_when_workspace_is_supplied(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "linked.edges.csv").write_text("source,target\na,b\n", encoding="utf-8")
+    (root / "alias").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(GraphInputError, match="cannot be read"):
+        _read_edge_list(root / "alias" / "linked.edges.csv", workspace_root=root)
+
+
+def test_edge_list_reader_rejects_symlinked_file_when_workspace_is_supplied(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    outside = tmp_path / "outside.edges.csv"
+    outside.write_text("source,target\na,b\n", encoding="utf-8")
+    link = root / "linked.edges.csv"
+    link.symlink_to(outside)
+    with pytest.raises(GraphInputError, match="cannot be read"):
+        _read_edge_list(link, workspace_root=root)
