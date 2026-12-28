@@ -10,7 +10,12 @@ import sys
 import pytest
 
 from aegischain.adapter import AdapterContext, AdapterStatus
-from aegischain.sandboxed_adapters import model_evaluation_sandbox_adapter, model_robustness_sandbox_adapter
+from aegischain.sandboxed_adapters import (
+    data_intelligence_sandbox_adapter,
+    graph_intelligence_sandbox_adapter,
+    model_evaluation_sandbox_adapter,
+    model_robustness_sandbox_adapter,
+)
 
 
 pytestmark = pytest.mark.skipif(
@@ -183,3 +188,86 @@ def test_bubblewrap_runs_model_evaluation_or_fails_closed_when_host_disables_nam
     assert result.execution_metadata["evaluation_samples"] == "4"
     assert result.execution_metadata["network"] == "disabled"
     assert result.evidence_artifacts == ("datasets/classifier.evaluation.csv",)
+
+
+def _run_new_specialist_integration(tmp_path, monkeypatch, *, adapter_name, factory, domain, fixture_name, fixture_content):
+    source_package = Path(__file__).parents[1] / "src" / "aegischain"
+    runtime_root = tmp_path / "runtime"
+    package_root = runtime_root / "site-packages"
+    package_root.mkdir(parents=True)
+    shutil.copytree(source_package, package_root / "aegischain")
+
+    workspace = tmp_path / "workspace"
+    datasets = workspace / "datasets"
+    datasets.mkdir(parents=True)
+    (datasets / fixture_name).write_text(fixture_content, encoding="utf-8")
+
+    manifest = {
+        "schema_version": "1.0",
+        "assessment_id": f"bubblewrap-{adapter_name}-integration",
+        "authorization": {
+            "authorized": True,
+            "scope_description": "Synthetic local fixture; no external targets",
+        },
+        "targets": [{"kind": "repository", "path": "datasets"}],
+        "modules": {domain: True},
+    }
+    context = AdapterContext.from_manifest(manifest, workspace)
+    roots = _runtime_roots(runtime_root)
+    python = Path(sys.executable).resolve(strict=True)
+    bwrap = Path(shutil.which("bwrap")).resolve(strict=True)
+    adapter = factory(
+        python_executable=python,
+        runtime_roots=roots,
+        package_root=package_root,
+        bwrap_path=bwrap,
+    )
+
+    from aegischain import sandbox_adapter as sandbox_module
+    original_runner = sandbox_module.run_sandboxed
+    captured = {}
+
+    def diagnostic_runner(*args, **kwargs):
+        execution = original_runner(*args, **kwargs)
+        captured["execution"] = execution
+        return execution
+
+    monkeypatch.setattr(sandbox_module, "run_sandboxed", diagnostic_runner)
+    result = adapter.execute(context)
+    diagnostic = captured.get("execution")
+
+    if result.status is AdapterStatus.FAILED:
+        assert diagnostic is not None
+        assert diagnostic.returncode != 0
+        assert "Creating new namespace failed" in diagnostic.stderr
+        assert result.findings == ()
+        assert result.execution_metadata == {}
+        return
+
+    assert result.status is AdapterStatus.COMPLETED, result.limitations
+    assert result.execution_metadata["network"] == "disabled"
+    assert result.execution_metadata["datasets_considered"] == "1"
+
+
+def test_bubblewrap_runs_data_intelligence_or_fails_closed_when_host_disables_namespaces(tmp_path, monkeypatch):
+    _run_new_specialist_integration(
+        tmp_path,
+        monkeypatch,
+        adapter_name="data-intelligence",
+        factory=data_intelligence_sandbox_adapter,
+        domain="data_science_ml",
+        fixture_name="quality.csv",
+        fixture_content="feature,email\n1,a@example.test\n2,b@example.test\n3,c@example.test\n4,d@example.test\n",
+    )
+
+
+def test_bubblewrap_runs_graph_intelligence_or_fails_closed_when_host_disables_namespaces(tmp_path, monkeypatch):
+    _run_new_specialist_integration(
+        tmp_path,
+        monkeypatch,
+        adapter_name="graph-intelligence",
+        factory=graph_intelligence_sandbox_adapter,
+        domain="graph_intelligence",
+        fixture_name="network.edges.csv",
+        fixture_content="source,target\nhub,leaf-1\nhub,leaf-2\nleaf-1,peer-1\nleaf-2,peer-2\n",
+    )
