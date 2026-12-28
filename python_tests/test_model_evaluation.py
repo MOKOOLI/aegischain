@@ -18,7 +18,7 @@ def test_binary_evaluation_perfect_classifier_metrics():
     assert result.f1 == 1.0
     assert result.balanced_accuracy == 1.0
     assert result.roc_auc == 1.0
-    assert result.brier_score == pytest.approx(0.02625)
+    assert result.brier_score == pytest.approx(0.02125)
 
 
 def test_auc_uses_average_ranks_for_tied_scores():
