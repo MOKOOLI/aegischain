@@ -18,6 +18,7 @@ from typing import Any, Iterable, Mapping
 from .adapter import AdapterContext, AdapterResult, AdapterStatus, SecurityAdapter
 from .finding import Finding
 from .evidence_provenance import build_evidence_manifest, serialize_evidence_manifest
+from .evidence_provenance import build_evidence_manifest, serialize_evidence_manifest
 from .manifest import SUPPORTED_MODULES
 from .report import render_markdown
 from .sarif import to_sarif
@@ -299,8 +300,11 @@ def run_assessment(
 def write_assessment_result(
     result: AssessmentResult,
     output_dir: str | Path,
+    *,
+    evidence_root: str | Path | None = None,
+    source_commit: str | None = None,
 ) -> dict[str, str]:
-    """Write deterministic JSON, Markdown, and SARIF without launching new scans."""
+    """Write deterministic reports and, optionally, a hash-only evidence manifest."""
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
     payload = result.to_dict()
@@ -311,6 +315,16 @@ def write_assessment_result(
             to_sarif(result.findings), sort_keys=True, indent=2, ensure_ascii=False
         ) + "\n",
     }
+    if evidence_root is not None:
+        artifact_refs = (
+            reference
+            for execution in result.executions
+            for reference in execution.evidence_artifacts
+        )
+        provenance = build_evidence_manifest(
+            result.assessment_id, evidence_root, artifact_refs, source_commit=source_commit
+        )
+        outputs["evidence-manifest.json"] = serialize_evidence_manifest(provenance)
     paths: dict[str, str] = {}
     for filename, content in outputs.items():
         path = destination / filename
