@@ -19,6 +19,7 @@ interface VmEvmSecurity {
         external
         returns (uint8 v, bytes32 r, bytes32 s);
     function warp(uint256 timestamp) external;
+    function chainId(uint256 newChainId) external;
 }
 
 contract EvmSecurityFixturesTest {
@@ -185,3 +186,19 @@ contract EvmSecurityFixturesTest {
         assertEq(ledger.nonces(signer), 1, "successful authorization consumes one nonce");
     }
 }
+
+
+    function test_SecureSignatureIsBoundToChainId() public {
+        address signer = vm.addr(OWNER_KEY);
+        address recipient = address(0xCAFE);
+        uint256 amount = 25;
+        uint256 deadline = block.timestamp + 1 days;
+        uint256 originalChainId = block.chainid;
+        EIP712NonceLedger ledger = new EIP712NonceLedger(signer);
+        bytes32 digest = ledger.digestFor(recipient, amount, 0, deadline);
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(OWNER_KEY, digest);
+
+        vm.chainId(originalChainId + 1);
+        vm.expectRevert(EIP712NonceLedger.InvalidSignature.selector);
+        ledger.execute(recipient, amount, deadline, v, r, s);
+    }
