@@ -18,8 +18,9 @@ This is an assessment framework and engineering plan, not a claim of certificati
 | 6. Software and agentic supply chain | Dependency risk, malicious packages, build scripts, CI permissions, provenance, SBOM, artifact integrity, MCP/plugin/skill trust | SBOM, lockfile, package provenance, workflow permissions, artifact digest, dependency path |
 | 7. Cryptography and post-quantum readiness | Algorithm inventory, protocol use, key lifecycle, certificate dependencies, crypto agility, quantum-vulnerable public-key use | Algorithm/library/protocol inventory, certificate metadata, affected component, migration dependency |
 | 8. Data, privacy and governance | Sensitive data exposure, retention, tenant isolation, access logging, data lineage, model and dataset governance | Data-flow map, access-control tests, retention configuration, redacted audit trail |
-| 9. Data science and machine learning | Dataset quality, drift, anomaly detection, graph features, adversarial ML, model evaluation and explainability | Dataset cards, feature statistics, drift metrics, model/version metadata, evaluation results, privacy-safe evidence |
-| 10. Operational resilience | Availability, resource exhaustion, backup/restore, monitoring, incident response, recovery objectives | Load/resource test, alert trace, recovery test and measured RTO/RPO |
+| 9. Data science and machine learning | Dataset quality, drift, anomaly detection, adversarial ML, model evaluation and explainability | Dataset cards, feature statistics, drift metrics, model/version metadata, evaluation results, privacy-safe evidence |
+| 10. Graph intelligence | Wallet/contract interactions, dependency and service graphs, PageRank, connectivity, structural anomaly signals, temporal graph research | Edge-list provenance, graph schema, node pseudonyms, centrality metrics, component summaries, model/version metadata |
+| 11. Operational resilience | Availability, resource exhaustion, backup/restore, monitoring, incident response, recovery objectives | Load/resource test, alert trace, recovery test and measured RTO/RPO |
 
 ## Unified assessment lifecycle
 
