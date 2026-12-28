@@ -130,11 +130,13 @@ class SandboxedJSONAdapter(SecurityAdapter):
                 bwrap_path=self.bwrap_path,
                 stdin_bytes=request_bytes,
             )
-        except (OSError, ValueError, SandboxError):
+        except (OSError, TypeError, ValueError, SandboxError):
             return self._failed("Sandbox setup or request validation failed.")
 
         if execution.timed_out:
             return self._failed("Sandboxed adapter exceeded its wall-clock limit.")
+        if execution.output_limited:
+            return self._failed("Sandboxed adapter exceeded its output limit.")
         if execution.returncode != 0:
             return self._failed("Sandboxed adapter exited unsuccessfully.")
 
