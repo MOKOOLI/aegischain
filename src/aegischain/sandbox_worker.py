@@ -43,7 +43,7 @@ def main() -> int:
     try:
         request = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
         if not isinstance(request, dict) or set(request) != {
-            "protocol_version", "assessment_id", "target_scope", "manifest"
+            "protocol_version", "assessment_id", "adapter_name", "target_scope", "manifest"
         }:
             raise ValueError("invalid request envelope")
         if request["protocol_version"] != "1.0":
@@ -53,7 +53,16 @@ def main() -> int:
             raise ValueError("assessment identity mismatch")
 
         from .adapter import AdapterContext
+        from .model_evaluation_adapter import ModelEvaluationAdapter
         from .model_robustness_adapter import ModelRobustnessAdapter
+
+        adapters = {
+            "model-evaluation": ModelEvaluationAdapter,
+            "model-robustness": ModelRobustnessAdapter,
+        }
+        adapter_type = adapters.get(request["adapter_name"])
+        if adapter_type is None:
+            raise ValueError("adapter is not allowlisted")
 
         context = AdapterContext.from_manifest(manifest, "/workspace")
         expected_scope = [
@@ -62,7 +71,7 @@ def main() -> int:
         ]
         if request["target_scope"] != expected_scope:
             raise ValueError("target scope does not match the validated manifest")
-        result = ModelRobustnessAdapter().execute(context)
+        result = adapter_type().execute(context)
         payload = _response(
             status=result.status.value,
             findings=result.findings,
