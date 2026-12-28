@@ -5,19 +5,19 @@ Status labels describe implementation state, not ambition.
 ## Milestone 0 — Repository foundation
 - [x] Define product scope and safety principles.
 - [x] Establish architecture and threat model.
-- [ ] Verify first CI run.
+- [x] Verify first CI run on the foundation and API-security branches.
 
 ## Milestone 1 — Smart-contract security lab
 - [x] Vulnerable and corrected vault fixtures.
 - [x] Reentrancy test scenario.
-- [ ] Execute Foundry tests in CI and review actual output.
+- [x] Execute Foundry tests in CI and review actual output.
 - [x] Add Slither integration with normalized JSON output and retained CI evidence.
 - [ ] Add fuzz and invariant tests for vault accounting.
 
 ## Milestone 2 — Evidence and finding engine
 - [x] Versioned finding schema.
 - [x] Stable fingerprints and deduplication.
-- [ ] Severity rationale separated from confidence.
+- [ ] Add explicit severity rationale metadata, while keeping severity and confidence as separate fields.
 - [ ] Commit and tool provenance.
 - [x] SARIF 2.1.0 export primitive.
 
@@ -35,8 +35,8 @@ Status labels describe implementation state, not ambition.
 - [ ] Evidence-grounded explanations; human verification remains mandatory.
 
 ## Milestone 5 — AppSec and cloud
-- [ ] API and dependency analysis.
-- [ ] Container and Kubernetes posture checks.
+- [x] Initial local OpenAPI/Swagger JSON and API configuration analysis.\n- [ ] Dependency and package advisory analysis.
+- [ ] Expand container and Kubernetes posture checks beyond the initial baseline.
 - [ ] CI/CD and software supply-chain checks.
 - [ ] Optional local-first API and console.
 
