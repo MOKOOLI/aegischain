@@ -16,7 +16,8 @@ The orchestrator does not discover or import plugins dynamically. The applicatio
 6. Report a missing adapter as `unsupported`; never treat module configuration as execution.
 7. Isolate adapter exceptions and report `failed` without exposing exception messages, which may contain secrets or attacker-controlled text.
 8. Aggregate normalized findings without silently discarding fingerprint collisions.
-9. Produce deterministic JSON, Markdown, and SARIF artifacts with explicit domain coverage.
+9. Preserve the explicit authorization scope and bounded target-kind/count metadata without copying absolute target paths into the report.
+10. Produce deterministic JSON, Markdown, and SARIF artifacts with explicit domain coverage.
 
 ## Status model
 
