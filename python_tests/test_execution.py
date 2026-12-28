@@ -3,7 +3,8 @@ import json
 import pytest
 
 from aegischain.adapter import AdapterResult, AdapterStatus, SecurityAdapter
-from aegischain.execution import run_assessment, write_assessment_result
+from aegischain.execution import AdapterExecution, AssessmentResult, run_assessment, write_assessment_result
+from aegischain.risk_correlation import correlate_cross_domain_findings
 from aegischain.finding import EvidenceLocation, Finding, stable_fingerprint
 
 
@@ -259,3 +260,91 @@ def test_domain_is_skipped_when_all_registered_specialists_skip(tmp_path):
     second = FixtureAdapter("no-input-b", status=AdapterStatus.SKIPPED)
     result = run_assessment(manifest(), tmp_path, [first, second])
     assert result.coverage["web_api_appsec"] == "skipped"
+
+
+
+def test_cross_domain_correlation_is_deterministic_and_does_not_escalate_findings():
+    executions = (
+        AdapterExecution(
+            domain="web_api_appsec",
+            adapter_name="api-scanner",
+            adapter_version="1.0",
+            status=AdapterStatus.COMPLETED,
+        ),
+        AdapterExecution(
+            domain="cloud_container",
+            adapter_name="container-scanner",
+            adapter_version="2.0",
+            status=AdapterStatus.COMPLETED,
+        ),
+    )
+    findings = (
+        sample_finding("api-scanner"),
+        sample_finding("container-scanner"),
+    )
+    result = AssessmentResult(
+        assessment_id="correlation-test",
+        scope_description="Synthetic local fixture",
+        target_count=1,
+        target_kinds=("repository",),
+        execution_status="completed",
+        coverage={"web_api_appsec": "completed", "cloud_container": "completed"},
+        executions=executions,
+        findings=findings,
+    )
+
+    payload = result.to_dict()
+    correlations = payload["cross_domain_correlations"]
+    assert len(correlations) == 1
+    item = correlations[0]
+    assert item["correlation_type"] == "shared_source_location"
+    assert item["correlation_status"] == "hypothesis"
+    assert item["confidence"] == "low"
+    assert item["domains"] == ["cloud_container", "web_api_appsec"]
+    assert item["source_file"] == "fixture.json"
+    assert item["source_commit_binding"] == "unbound"
+    assert item["finding_count"] == 2
+    assert payload["summary"]["confirmed_count"] == 0
+    assert payload["summary"]["verification"]["unverified"] == 2
+
+    reversed_correlations = correlate_cross_domain_findings(
+        tuple(reversed(executions)), tuple(reversed(findings))
+    )
+    assert reversed_correlations == correlations
+
+
+def test_cross_domain_correlation_rejects_ambiguous_adapters_and_unsafe_paths():
+    from dataclasses import replace
+
+    executions = (
+        AdapterExecution(
+            domain="web_api_appsec",
+            adapter_name="shared-adapter",
+            adapter_version="1.0",
+            status=AdapterStatus.COMPLETED,
+        ),
+        AdapterExecution(
+            domain="cloud_container",
+            adapter_name="shared-adapter",
+            adapter_version="1.0",
+            status=AdapterStatus.COMPLETED,
+        ),
+        AdapterExecution(
+            domain="software_supply_chain",
+            adapter_name="supply-chain-scanner",
+            adapter_version="1.0",
+            status=AdapterStatus.COMPLETED,
+        ),
+    )
+    ambiguous = sample_finding("shared-adapter")
+    unsafe = replace(
+        sample_finding("supply-chain-scanner"),
+        locations=(EvidenceLocation(source_file="../outside.txt"),),
+    )
+    absolute = replace(
+        sample_finding("supply-chain-scanner"),
+        fingerprint="absolute-path-fingerprint",
+        locations=(EvidenceLocation(source_file="/etc/passwd"),),
+    )
+
+    assert correlate_cross_domain_findings(executions, (ambiguous, unsafe, absolute)) == []
