@@ -20,7 +20,7 @@ aegis run-assessment \
   --sandbox-runtime-root /absolute/path/to/site-packages
 ```
 
-The package root must be a real directory inside one of the selected runtime roots.
+The package root must be the directory containing the `aegischain` package, and must be a real directory inside one of the selected runtime roots.
 Repeat `--sandbox-runtime-root` for each required non-overlapping directory.
 The workspace is mounted read-only at `/workspace`; runtime roots are mounted
 read-only at their original paths. Bubblewrap must be available and Linux
