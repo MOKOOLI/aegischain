@@ -31,7 +31,7 @@ def _runtime_roots(package_root: Path) -> list[Path]:
     return roots
 
 
-def test_model_robustness_runs_in_live_networkless_bubblewrap(tmp_path):
+def test_model_robustness_runs_in_live_networkless_bubblewrap(tmp_path, monkeypatch):
     source_package = Path(__file__).parents[1] / "src" / "aegischain"
     runtime_root = tmp_path / "runtime"
     package_root = runtime_root / "site-packages"
@@ -70,8 +70,27 @@ def test_model_robustness_runs_in_live_networkless_bubblewrap(tmp_path):
         bwrap_path=Path(shutil.which("bwrap")).resolve(strict=True),
     )
 
+    from aegischain import sandbox_adapter as sandbox_module
+    original_runner = sandbox_module.run_sandboxed
+    captured = {}
+
+    def diagnostic_runner(*args, **kwargs):
+        execution = original_runner(*args, **kwargs)
+        captured["execution"] = execution
+        return execution
+
+    monkeypatch.setattr(sandbox_module, "run_sandboxed", diagnostic_runner)
     result = adapter.execute(context)
 
-    assert result.status is AdapterStatus.COMPLETED, result.limitations
+    diagnostic = captured.get("execution")
+    assert result.status is AdapterStatus.COMPLETED, (
+        result.limitations,
+        None if diagnostic is None else {
+            "returncode": diagnostic.returncode,
+            "stderr": diagnostic.stderr[-2000:],
+            "timed_out": diagnostic.timed_out,
+            "output_limited": diagnostic.output_limited,
+        },
+    )
     assert result.execution_metadata["robustness_flip_rate"] == "0.500000"
     assert result.execution_metadata["network"] == "disabled"
