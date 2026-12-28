@@ -49,6 +49,7 @@ def test_worker_executes_only_its_allowlisted_adapter(tmp_path, monkeypatch, cap
     assert response["protocol_version"] == "1.0"
     assert response["status"] == "completed"
     assert response["execution_metadata"]["robustness_flip_rate"] == "0.500000"
+    assert response["evidence_artifacts"] == ["datasets/model.robustness.csv"]
 
 
 def test_worker_rejects_target_scope_mismatch_without_leaking_details(tmp_path, monkeypatch, capsys):
