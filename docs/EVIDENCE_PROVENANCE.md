@@ -11,7 +11,10 @@ Schema 1.1 adds a deterministic SHA-256 linked list over the sorted artifact
 entries. Each entry binds its normalized fields and the previous entry hash;
 the manifest exposes the final `chain_root` and a `manifest_digest` covering
 the top-level payload. `verify_evidence_manifest` checks entry ordering,
-previous-hash links, entry hashes, chain root, and manifest digest.
+previous-hash links, entry hashes, chain root, and manifest digest. When a
+workspace root is supplied, it also re-reads every hashed artifact with
+no-follow traversal and checks its current size and SHA-256 digest. Missing,
+unavailable, unsafe, or changed files fail workspace verification.
 
 This detects edits, deletions, insertions, and reordering when the expected
 chain root or manifest digest is retained independently. The verifier checks
