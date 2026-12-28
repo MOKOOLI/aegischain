@@ -75,6 +75,9 @@ python -m aegischain.slither_json path/to/slither.json
 # Validate an explicitly authorized, local-only assessment manifest
 aegis validate-manifest --manifest examples/local-assessment.json
 
+# Run the available local data/ML adapter and write one unified report
+aegis run-assessment --manifest examples/local-data-assessment.json --workspace-root . --output-dir build/data-report
+
 # Render one report from normalized findings (no scanners are launched)
 aegis render-report --manifest examples/local-assessment.json --findings findings.json --output-dir build/aegis-report
 ```
