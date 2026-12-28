@@ -1,9 +1,24 @@
 # Evidence provenance manifest
 
-AegisChain can emit a deterministic, content-addressed manifest for local
-evidence artifacts. Each eligible artifact is read through the descriptor-based
-workspace reader (no symlink following), bounded by a configurable byte limit,
-and represented by its relative path, byte count, and SHA-256 digest.
+AegisChain emits a deterministic, content-addressed manifest for local evidence
+artifacts. Each eligible artifact is read through the descriptor-based workspace
+reader (no symlink following), bounded by a configurable byte limit, and
+represented by its relative path, byte count, and SHA-256 digest.
+
+## Linked integrity chain
+
+Schema 1.1 adds a deterministic SHA-256 linked list over the sorted artifact
+entries. Each entry binds its normalized fields and the previous entry hash;
+the manifest exposes the final `chain_root` and a `manifest_digest` covering
+the top-level payload. `verify_evidence_manifest` checks entry ordering,
+previous-hash links, entry hashes, chain root, and manifest digest.
+
+This detects edits, deletions, insertions, and reordering when the expected
+chain root or manifest digest is retained independently. The verifier checks
+internal consistency only: an attacker able to replace both the manifest and
+its unanchored digest can create a new internally consistent manifest. Store
+the digest in an independently controlled release record, signed attestation,
+or append-only audit system when authenticity is required.
 
 ## Guarantees and non-guarantees
 
@@ -13,14 +28,12 @@ and represented by its relative path, byte count, and SHA-256 digest.
 - Missing, unsafe, symlinked, non-regular, or oversized artifacts are explicitly
   marked unavailable; they are not silently treated as evidence-free success.
 - Evidence bytes are never copied into the provenance manifest.
-- A digest detects later byte changes when recomputed against the same artifact.
-
-A SHA-256 digest does **not** establish artifact authorship, trustworthy time,
-chain of custody, source authenticity, analyzer correctness, or the truth of a
-finding. A source commit is recorded only when the caller supplies a full Git
-object ID; the library does not infer a commit from an untrusted environment.
-Unavailable artifacts require operator review. The manifest is not digitally
-signed and is not an immutable audit log.
+- SHA-256 identifies bytes; it does not prove who created them, when they were
+  created, or whether a finding is true.
+- A source commit is recorded only when the caller supplies a full Git object ID;
+  the library does not infer a commit from an untrusted environment.
+- This is tamper-evident only when the root digest is anchored independently.
+  It is not a digital signature, trusted timestamp, or immutable audit log.
 
 Default per-artifact bound: 20 MiB. Maximum references: 100. Only workspace-
 relative regular files are eligible.
