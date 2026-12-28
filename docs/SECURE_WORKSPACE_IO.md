@@ -24,8 +24,9 @@ use the opened file descriptor, not a second pathname lookup.
 
 ## Current integration boundary
 
-This is a hardened primitive and regression-tested foundation; it is **not yet
-wired into every existing adapter**. Existing adapters that call
+Manifest loading now uses `read_regular_file_nofollow`, so its final path component
+is opened without following a symlink and the byte limit is enforced against the
+opened descriptor. Workspace target readers are **not yet all migrated**. Existing adapters that call
 `Path.read_bytes()`, `stat()`, or `rglob()` still have path-based race
 exposure and must not be described as TOCTOU-safe. The next integration phase
 must migrate each input reader and directory enumerator to descriptor-based
