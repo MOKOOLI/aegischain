@@ -95,3 +95,30 @@ def test_markdown_escapes_untrusted_analyzer_text():
     assert "\\[" in markdown
     assert "\\!" in markdown
     assert "\\<" in markdown
+
+
+def test_report_order_is_independent_of_input_order_for_tied_identity():
+    first_payload = finding_payload(analyzer="analyzer-b", evidence=["evidence-b"])
+    second_payload = finding_payload(analyzer="analyzer-a", evidence=["evidence-a"])
+    first = finding_from_dict(first_payload)
+    second = finding_from_dict(second_payload)
+
+    forward = build_report(manifest(), [first, second])
+    reverse = build_report(manifest(), [second, first])
+
+    assert forward == reverse
+
+
+def test_report_sort_includes_location_metadata_and_remediation():
+    first_payload = finding_payload(
+        locations=[{"source_file": "z.py", "start_line": 4, "end_line": 4, "element_name": "z"}],
+        remediation="z remediation",
+    )
+    second_payload = finding_payload(
+        locations=[{"source_file": "a.py", "start_line": 2, "end_line": 2, "element_name": "a"}],
+        remediation="a remediation",
+    )
+    first = finding_from_dict(first_payload)
+    second = finding_from_dict(second_payload)
+
+    assert build_report(manifest(), [first, second]) == build_report(manifest(), [second, first])
