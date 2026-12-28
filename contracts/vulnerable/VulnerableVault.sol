@@ -15,7 +15,7 @@ contract VulnerableVault {
         uint256 amount = balances[msg.sender];
         require(amount > 0, "nothing to withdraw");
 
-        (bool success, ) = msg.sender.call{value: amount}("");
+        (bool success,) = msg.sender.call{ value: amount }("");
         require(success, "transfer failed");
 
         // VULNERABILITY: state is changed after control is handed to msg.sender.
