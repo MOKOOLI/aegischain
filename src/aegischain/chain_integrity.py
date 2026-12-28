@@ -11,6 +11,8 @@ from typing import Any
 
 MAX_CHAIN_HEADERS = 10_000
 _MAX_CONFIRMATIONS = 1_000_000
+_MAX_UINT256 = (1 << 256) - 1
+_MAX_TIMESTAMP = (1 << 64) - 1
 _HASH_RE = re.compile(r"^0x[0-9a-fA-F]{64}$")
 _PROVIDER_LABEL_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 _HEADER_KEYS = frozenset({"number", "hash", "parent_hash", "timestamp"})
@@ -34,9 +36,9 @@ def _normalize_headers(headers: Sequence[Mapping[str, Any]], *, label: str) -> l
         timestamp = header.get("timestamp")
         block_hash = header.get("hash")
         parent_hash = header.get("parent_hash")
-        if type(number) is not int or number < 0 or number <= previous_number:
+        if type(number) is not int or not 0 <= number <= _MAX_UINT256 or number <= previous_number:
             raise ChainSnapshotError(f"{label} header numbers must be non-negative and strictly increasing")
-        if type(timestamp) is not int or timestamp < 0:
+        if type(timestamp) is not int or not 0 <= timestamp <= _MAX_TIMESTAMP:
             raise ChainSnapshotError(f"{label} header timestamp must be a non-negative integer")
         if not isinstance(block_hash, str) or not _HASH_RE.fullmatch(block_hash):
             raise ChainSnapshotError(f"{label} block hash is malformed")
@@ -67,7 +69,7 @@ def audit_chain_snapshot(
     does not establish validator consensus, canonical-chain status, provider
     authenticity, or economic finality.
     """
-    if type(chain_id) is not int or chain_id <= 0:
+    if type(chain_id) is not int or not 1 <= chain_id <= _MAX_UINT256:
         raise ChainSnapshotError("chain_id must be a positive integer")
     if type(required_confirmations) is not int or not 0 <= required_confirmations <= _MAX_CONFIRMATIONS:
         raise ChainSnapshotError("required_confirmations is outside policy")
@@ -80,7 +82,9 @@ def audit_chain_snapshot(
     prior = _normalize_headers(previous_headers, label="previous")
     if prior and previous_chain_id is None:
         raise ChainSnapshotError("previous_chain_id is required when previous_headers are supplied")
-    if previous_chain_id is not None and (type(previous_chain_id) is not int or previous_chain_id <= 0):
+    if previous_chain_id is not None and (
+        type(previous_chain_id) is not int or not 1 <= previous_chain_id <= _MAX_UINT256
+    ):
         raise ChainSnapshotError("previous_chain_id must be a positive integer")
 
     if not current:
