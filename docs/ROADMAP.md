@@ -49,7 +49,7 @@ Status labels describe implementation state, not ambition.
 - [ ] Add adversarial ML fixtures for poisoning, evasion, and leakage.
 - [ ] Add explainability and calibration evaluation for supervised models.
 
-## Milestone 7 — Cryptographic agility
+## Milestone 7 — Graph intelligence\n- [x] Bounded local directed edge-list ingestion.\n- [x] PageRank and weakly connected components.\n- [x] Robust degree outlier and optional Isolation Forest signals.\n- [x] Pseudonymized node identifiers in findings.\n- [ ] Temporal graphs, community detection, and graph neural network research.\n- [ ] Cross-domain joins for chain, dependency, service, and agent graphs.\n\n## Milestone 8 — Cryptographic agility
 - [ ] Cryptographic dependency inventory.
 - [ ] NIST PQC algorithm and protocol migration checklist.
 - [ ] Interoperability and performance test harnesses.
