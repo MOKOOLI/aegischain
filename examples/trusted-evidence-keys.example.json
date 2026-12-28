@@ -1,4 +1,5 @@
 {
   "schema": "aegischain-trusted-evidence-keys-v1",
+  "registry_version": 1,
   "keys": []
 }
