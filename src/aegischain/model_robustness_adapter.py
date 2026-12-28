@@ -41,7 +41,7 @@ class ModelRobustnessAdapter(SecurityAdapter):
         required = {"y_true", "clean_score", "perturbed_score"}
         for path in sorted(candidates)[:MAX_ROBUSTNESS_FILES]:
             try:
-                dataset = _read_csv(path)
+                dataset = _read_csv(path, workspace_root=context.workspace_root)
             except DatasetInputError:
                 if ".robustness." in path.name:
                     failures += 1
