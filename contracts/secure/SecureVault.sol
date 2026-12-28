@@ -17,7 +17,7 @@ contract SecureVault {
         // Effects before interaction: reentrant calls observe a zero balance.
         balances[msg.sender] = 0;
 
-        (bool success, ) = msg.sender.call{value: amount}("");
+        (bool success,) = msg.sender.call{ value: amount }("");
         require(success, "transfer failed");
     }
 }
