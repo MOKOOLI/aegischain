@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Sequence
 
-from .model_evaluation import MAX_EVALUATION_SAMPLES, evaluate_binary_classifier
+from .model_evaluation import evaluate_binary_classifier
 
 
 @dataclass(frozen=True, slots=True)
