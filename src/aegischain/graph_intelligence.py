@@ -347,6 +347,7 @@ def _temporal_burst_findings(
         if not {"source", "target"}.issubset(reader.fieldnames):
             raise GraphInputError("temporal edge list requires source and target columns")
         counts: dict[str, dict[int, int]] = {}
+        nodes_seen: set[str] = set()
         latest_bucket: int | None = None
         for index, row in enumerate(reader):
             if index >= MAX_GRAPH_EDGES:
@@ -364,6 +365,9 @@ def _temporal_burst_findings(
                 raise GraphInputError("temporal edge timestamp must include timezone")
             bucket = int(parsed.timestamp()) // 3600
             latest_bucket = bucket if latest_bucket is None else max(latest_bucket, bucket)
+            nodes_seen.update((source, target))
+            if len(nodes_seen) > MAX_GRAPH_NODES:
+                raise GraphInputError("temporal graph exceeds node limit")
             for node in (source, target):
                 counts.setdefault(node, {})
                 counts[node][bucket] = counts[node].get(bucket, 0) + 1
