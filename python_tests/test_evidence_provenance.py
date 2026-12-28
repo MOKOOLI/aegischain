@@ -185,6 +185,11 @@ def test_cli_verifies_valid_evidence_manifest_and_rejects_tampering(tmp_path, mo
     assert cli_main() == 0
     assert json.loads(capsys.readouterr().out)["integrity_verified"] is True
 
+    (root / "trace.json").write_text('{"event":"modified"}', encoding="utf-8")
+    assert cli_main() == 2
+    assert json.loads(capsys.readouterr().out)["integrity_verified"] is False
+    (root / "trace.json").write_text('{"event":"fixture"}', encoding="utf-8")
+
     altered = json.loads(path.read_text(encoding="utf-8"))
     altered["artifacts"][0]["size_bytes"] += 1
     path.write_text(json.dumps(altered), encoding="utf-8")
