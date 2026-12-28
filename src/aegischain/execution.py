@@ -144,6 +144,12 @@ def _safe_artifacts(artifacts: tuple[str, ...]) -> tuple[str, ...]:
 def _domain_status(statuses: list[AdapterStatus]) -> str:
     if not statuses:
         return AdapterStatus.UNSUPPORTED.value
+    # SKIPPED means an adapter had no applicable input, not that an executed
+    # specialist failed. Ignore it when other adapters provide domain coverage.
+    applicable = [status for status in statuses if status is not AdapterStatus.SKIPPED]
+    if not applicable:
+        return AdapterStatus.SKIPPED.value
+    statuses = applicable
     if all(status is AdapterStatus.COMPLETED for status in statuses):
         return AdapterStatus.COMPLETED.value
     if all(status is AdapterStatus.FAILED for status in statuses):
