@@ -140,5 +140,5 @@ jobs:
           bwrap --version
       - name: Install project
         run: python -m pip install -e ".[dev]"
-      - name: Execute the real model-robustness adapter in bubblewrap
+      - name: Execute real model-robustness and model-evaluation adapters in bubblewrap
         run: python -m pytest python_tests/test_sandbox_integration.py -vv
