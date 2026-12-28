@@ -31,6 +31,34 @@ def load_manifest(path: str | Path) -> dict[str, Any]:
     return payload
 
 
+def resolve_target_paths(payload: Any, workspace_root: str | Path) -> tuple[Path, ...]:
+    """Resolve existing targets and enforce real-path containment before execution.
+
+    Lexical validation alone cannot prevent a symlink inside the workspace from
+    pointing outside it. Scanner adapters must use these resolved paths rather
+    than joining manifest strings directly to the workspace root.
+    """
+    validate_manifest(payload)
+    try:
+        root = Path(workspace_root).resolve(strict=True)
+    except (OSError, RuntimeError) as exc:
+        raise ValueError(f"workspace root cannot be resolved: {exc}") from exc
+    if not root.is_dir():
+        raise ValueError("workspace root must be a directory")
+
+    resolved: list[Path] = []
+    for index, target in enumerate(payload["targets"]):
+        candidate = root / target["path"].replace(chr(92), "/")
+        try:
+            actual = candidate.resolve(strict=True)
+        except (OSError, RuntimeError) as exc:
+            raise ValueError(f"targets[{index}] cannot be resolved: {exc}") from exc
+        if not actual.is_relative_to(root):
+            raise ValueError(f"targets[{index}] resolves outside the workspace")
+        resolved.append(actual)
+    return tuple(resolved)
+
+
 def validate_manifest(payload: Any) -> None:
     """Fail closed on missing authorization, remote targets, and unknown modules."""
     if not isinstance(payload, dict):
