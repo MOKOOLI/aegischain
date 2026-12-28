@@ -11,15 +11,15 @@ Status labels describe implementation state, not ambition.
 - [x] Vulnerable and corrected vault fixtures.
 - [x] Reentrancy test scenario.
 - [ ] Execute Foundry tests in CI and review actual output.
-- [ ] Add Slither integration with normalized JSON output.
+- [x] Add Slither integration with normalized JSON output and retained CI evidence.
 - [ ] Add fuzz and invariant tests for vault accounting.
 
 ## Milestone 2 — Evidence and finding engine
-- [ ] Versioned finding schema.
-- [ ] Stable fingerprints and deduplication.
+- [x] Versioned finding schema.
+- [x] Stable fingerprints and deduplication.
 - [ ] Severity rationale separated from confidence.
 - [ ] Commit and tool provenance.
-- [ ] SARIF export and human-readable report.
+- [x] SARIF 2.1.0 export primitive.
 
 ## Milestone 3 — Blockchain intelligence
 - [ ] Read-only event ingestion for explicitly selected test networks.
@@ -28,7 +28,8 @@ Status labels describe implementation state, not ambition.
 - [ ] No signing or transaction submission.
 
 ## Milestone 4 — AI security
-- [ ] Prompt-injection and tool-boundary test suite.
+- [x] Initial deterministic tool authorization and approval-policy tests.
+- [ ] Adversarial prompt-injection corpus and retrieval-boundary tests.
 - [ ] RAG retrieval and data-isolation tests.
 - [ ] Agent authorization and action-policy tests.
 - [ ] Evidence-grounded explanations; human verification remains mandatory.
