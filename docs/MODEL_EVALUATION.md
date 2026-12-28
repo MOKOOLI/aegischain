@@ -25,7 +25,7 @@ result = evaluate_binary_classifier(
 print(result.to_dict())
 \`\`\`
 
-## Interpretation
+## Unified assessment adapter\n\nThe local adapter recognizes a CSV containing `y_true` and `y_score` columns. It uses a fixed threshold of 0.5 and places the resulting metrics in the unified assessment execution metadata. The adapter evaluates only the first eligible dataset in sorted path order; multiple datasets are reported as partial coverage rather than silently aggregated.\n\nExample: `examples/datasets/synthetic-classifier.evaluation.csv`\n\n```bash\naegis validate-manifest --manifest examples/local-model-evaluation.json\naegis run-assessment --manifest examples/local-model-evaluation.json --workspace-root . --output-dir build/model-evaluation-report\n```\n\n## Interpretation
 
 - ROC AUC measures ranking discrimination and does not establish probability calibration.
 - Brier score is a mean squared probability error; lower is better for comparable datasets.
