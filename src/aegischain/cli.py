@@ -32,6 +32,7 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     verify = commands.add_parser("verify-evidence", help="verify the linked integrity chain in an evidence manifest")
     verify.add_argument("--manifest", required=True, help="path to evidence-manifest.json")
+    verify.add_argument("--workspace-root", default=".", help="root used to resolve and verify every hashed evidence artifact")
     validate = commands.add_parser("validate-manifest", help="validate authorization and local assessment scope")
     validate.add_argument("--manifest", required=True, help="path to a JSON assessment manifest")
     render = commands.add_parser("render-report", help="render normalized findings into JSON, Markdown, and SARIF")
@@ -58,8 +59,8 @@ def main() -> int:
         try:
             raw = read_regular_file_nofollow(args.manifest, max_bytes=1_000_000)
             payload = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
-            verified = verify_evidence_manifest(payload)
-        except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
+            verified = verify_evidence_manifest(payload, workspace_root=args.workspace_root)
+        except (OSError, ValueError, UnicodeError, json.JSONDecodeError, RecursionError):
             verified = False
         print(json.dumps({"integrity_verified": verified}, sort_keys=True))
         return 0 if verified else 2
