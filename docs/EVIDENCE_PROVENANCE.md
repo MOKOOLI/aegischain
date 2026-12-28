@@ -40,3 +40,26 @@ or append-only audit system when authenticity is required.
 
 Default per-artifact bound: 20 MiB. Maximum references: 100. Only workspace-
 relative regular files are eligible.
+
+
+## Detached signer authentication
+
+An optional Ed25519 layer can sign the manifest's canonical SHA-256 digest.
+The detached envelope binds the signature to the manifest digest, algorithm,
+schema, and a fingerprint of the DER-encoded public key. Use
+`aegis sign-evidence` to create the envelope and
+`aegis verify-evidence-signature` to verify it. Install the optional
+`signatures` extra to enable these commands.
+
+The signing command first validates the linked manifest and can optionally
+rehash all workspace artifacts. It refuses group/world-accessible private-key
+files and creates the signature output exclusively with owner-only permissions.
+The verification command can also rehash workspace artifacts when given
+`--workspace-root`.
+
+A valid signature authenticates the manifest digest to the corresponding
+public key. It does not establish who owns that key: the verifier must obtain
+the public key through an independently trusted channel. There is no trusted
+timestamp, key revocation, certificate authority, or transparency log.
+Signatures do not validate the truth or severity of findings. See
+[EVIDENCE_SIGNATURES.md](EVIDENCE_SIGNATURES.md) for key handling and examples.
