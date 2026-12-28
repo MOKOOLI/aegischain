@@ -36,11 +36,16 @@ directories. The executable must live inside one of them.
 This is a Linux namespace sandbox, not a virtual machine or a formal security
 proof. Kernel vulnerabilities, namespace configuration, host resource
 contention, and unsafe runtime mounts remain in the threat model. The runner now has a `SandboxedJSONAdapter` bridge for new or migrated
-specialists. It is **not yet wired into every existing adapter or the full
-assessment orchestrator**. Existing in-process adapters remain trusted
-code. Deployment must test user-namespace availability and bubblewrap behavior
-on the target host; CI tests validate command construction and fail-closed
-behavior, not a live hostile-code escape assessment.
+specialists. The first built-in migration is the model-robustness specialist, selectable
+with `--sandbox-model-robustness` and explicit `--sandbox-python` plus repeated
+`--sandbox-runtime-root` arguments. That adapter is replaced with a
+`SandboxedJSONAdapter` only when explicitly selected; if Bubblewrap or the
+requested mounts are unavailable, it fails closed and never falls back to
+in-process execution. Other in-process adapters remain trusted code. See
+[Sandboxed Model Robustness](SANDBOXED_MODEL_ROBUSTNESS.md). Deployment must
+test user-namespace availability and bubblewrap behavior on the target host;
+the new worker tests validate protocol behavior, but do not by themselves
+constitute a hostile-code escape assessment.
 
 No automatic network access, public-target scanning, exploit execution, or
 wallet/transaction operation is introduced.
