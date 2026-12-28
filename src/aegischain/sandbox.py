@@ -32,6 +32,7 @@ class SandboxPolicy:
     cpu_seconds: int = 10
     memory_bytes: int = 512 * 1024 * 1024
     output_bytes: int = 1 * 1024 * 1024
+    input_bytes: int = 1 * 1024 * 1024
     open_files: int = 64
     process_count: int = 32
 
@@ -41,6 +42,7 @@ class SandboxPolicy:
             "cpu_seconds": (1, 300),
             "memory_bytes": (32 * 1024 * 1024, 8 * 1024 * 1024 * 1024),
             "output_bytes": (1024, 16 * 1024 * 1024),
+            "input_bytes": (1024, 4 * 1024 * 1024),
             "open_files": (16, 1024),
             "process_count": (1, 256),
         }
@@ -173,6 +175,7 @@ def run_sandboxed(
     runtime_roots: Sequence[str | Path],
     policy: SandboxPolicy = SandboxPolicy(),
     bwrap_path: str | Path | None = None,
+    stdin_bytes: bytes = b"",
 ) -> SandboxResult:
     """Run one argv command in a networkless bubblewrap namespace.
 
@@ -183,6 +186,8 @@ def run_sandboxed(
     """
     if os.name != "posix" or resource is None:
         raise SandboxError("strict sandbox execution is unsupported on this platform")
+    if not isinstance(stdin_bytes, bytes) or len(stdin_bytes) > policy.input_bytes:
+        raise SandboxError("sandbox input must be bytes within the configured input limit")
     selected_bwrap = str(bwrap_path) if bwrap_path is not None else shutil.which("bwrap")
     if not selected_bwrap:
         raise SandboxError("bubblewrap is not installed; refusing unsandboxed execution")
@@ -195,11 +200,13 @@ def run_sandboxed(
 
     started = time.monotonic()
     timed_out = False
-    with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
+    with tempfile.TemporaryFile() as stdin_file, tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
+        stdin_file.write(stdin_bytes)
+        stdin_file.seek(0)
         try:
             process = subprocess.Popen(
                 argv,
-                stdin=subprocess.DEVNULL,
+                stdin=stdin_file,
                 stdout=stdout_file,
                 stderr=stderr_file,
                 close_fds=True,
