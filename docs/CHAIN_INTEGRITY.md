@@ -18,6 +18,19 @@ An optional previous snapshot and its chain ID enable overlap comparison.
 The earliest changed overlapping height is reported as the reorganization
 start, with a depth relative to the prior snapshot tip.
 
+## CLI
+
+Run the synthetic local fixture without any network access:
+
+```bash
+aegis audit-chain-snapshot --input examples/local-chain-snapshot.json
+```
+
+Exit code `0` means structurally consistent, `1` means partial coverage or a
+reorganization signal requiring review, and `2` means invalid or empty input.
+The command rejects duplicate JSON keys, unknown top-level fields, symlinked
+input files, and snapshots larger than 5 MB.
+
 ## Statuses
 
 - `consistent`: supplied headers are contiguous and parent-linked.
