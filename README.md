@@ -89,6 +89,9 @@ aegis run-assessment --manifest examples/local-temporal-graph-assessment.json --
 # Render one report from normalized findings (no scanners are launched)
 aegis render-report --manifest examples/local-assessment.json --findings findings.json --output-dir build/aegis-report
 aegis verify-evidence --manifest build/aegis-report/evidence-manifest.json --workspace-root .
+
+# Audit a synthetic local block-header snapshot (no RPC or network access)
+aegis audit-chain-snapshot --input examples/local-chain-snapshot.json
 ```
 
 AegisChain is designed around one coordinated assessment and one evidence-linked report across EVM/blockchain, AI/agents, AppSec/API, cloud/container, supply chain, cryptography, data science/ML, data governance, and operational resilience. See [Data Intelligence](docs/DATA_INTELLIGENCE.md), [Graph Intelligence](docs/GRAPH_INTELLIGENCE.md), [Model Evaluation](docs/MODEL_EVALUATION.md), [Model Card Template](docs/MODEL_CARD_TEMPLATE.md), and [Career Portfolio Guide](docs/CAREER_PORTFOLIO.md) for the analytics engines and portfolio walkthrough. See [the Unified Assessment Model](docs/UNIFIED_ASSESSMENT_MODEL.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [evidence provenance and linked integrity verification](docs/EVIDENCE_PROVENANCE.md), [cross-domain correlation](docs/CROSS_DOMAIN_CORRELATION.md), [local chain integrity audit](docs/CHAIN_INTEGRITY.md), [sandboxed model robustness](docs/SANDBOXED_MODEL_ROBUSTNESS.md), [sandboxed model evaluation](docs/SANDBOXED_MODEL_EVALUATION.md), [AI/agent security](docs/AI_AGENT_SECURITY.md), and [security policy](SECURITY.md).
