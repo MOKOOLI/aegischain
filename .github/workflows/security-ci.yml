@@ -19,9 +19,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - name: Check whitespace errors
         run: git diff --check
+      - name: Enforce immutable GitHub Actions references
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          failures = []
+          pattern = re.compile(r"^\\s*(?:-\\s*)?uses:\\s*([^\\s#]+)", re.I)
+          for path in sorted(Path(".github/workflows").rglob("*")):
+              if not path.is_file() or path.suffix.lower() not in {".yml", ".yaml"}:
+                  continue
+              for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                  match = pattern.match(line)
+                  if not match:
+                      continue
+                  reference = match.group(1)
+                  if reference.startswith("./") or reference.startswith("docker://"):
+                      continue
+                  if "@" not in reference or not re.fullmatch(r"[0-9a-fA-F]{40}", reference.rsplit("@", 1)[1]):
+                      failures.append(f"{path}:{number}: {reference}")
+          if failures:
+              raise SystemExit("Actions must be pinned to full commit SHAs:\\n" + "\\n".join(failures))
+          print("All external GitHub Actions are pinned to full commit SHAs.")
+          PY
       - name: Reject accidentally committed secret-like files
         shell: bash
         run: |
@@ -36,11 +60,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           submodules: recursive
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
       - name: Show tool versions
         run: |
           forge --version
@@ -55,9 +79,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install project and test dependencies
@@ -70,11 +94,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install pinned Slither
@@ -90,7 +114,7 @@ jobs:
           python -m pip install -e .
           python -m aegischain.slither_json slither-report.json > aegischain-findings.json
       - name: Upload analyzer evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: slither-evidence
           path: |
