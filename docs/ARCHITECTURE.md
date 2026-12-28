@@ -1,0 +1,43 @@
+# Architecture
+
+## Product shape
+
+AegisChain is a modular security workbench. Domain-specific collectors and analyzers feed a shared evidence and finding pipeline. The platform should remain useful without an AI model or paid external service.
+
+## Logical layers
+
+1. **Targets and adapters** — local Solidity projects first; later authorized repositories, chain data sources, APIs, containers, and AI systems.
+2. **Collectors** — retrieve source, metadata, tool output, and test results. Collectors are read-only by default.
+3. **Analyzers** — deterministic rules and established security tools. Each analyzer declares its version and supported target types.
+4. **Evidence normalization** — common finding schema with source location, fingerprint, confidence, severity, and provenance.
+5. **Verification** — reproduce suspected behavior in isolated tests; distinguish confirmed, suspected, and rejected findings.
+6. **Remediation and regression** — proposed fix, human review, regression test, and retest result.
+7. **Reporting and audit trail** — machine-readable output plus a human-readable report tied to a commit SHA.
+
+## Initial implementation boundary
+
+The first milestone is intentionally narrow:
+- Foundry local EVM test environment.
+- Vulnerable and corrected Solidity vault fixtures.
+- Reentrancy demonstration and regression test.
+- CI execution and documented safe-use boundary.
+
+No RPC provider, wallet, signing key, external scanning, or transaction submission is required.
+
+## Future module boundaries
+
+- `modules/evm`: Solidity/EVM static and dynamic analysis.
+- `modules/chain-intel`: authorized, read-only event and transaction intelligence.
+- `modules/ai-security`: LLM, RAG, and agent threat testing.
+- `modules/appsec`: API, dependency, container, and cloud posture checks.
+- `modules/crypto-agility`: cryptographic inventory and post-quantum migration assessment.
+- `services/api`: optional FastAPI interface.
+- `apps/console`: optional web console.
+
+These are architectural directions, not implemented capabilities.
+
+## Finding lifecycle
+
+`collected -> normalized -> triaged -> reproduced -> confirmed | rejected -> remediated -> regression-verified`
+
+AI may assist triage and explanation, but it cannot promote a finding to confirmed without reproducible evidence and human review.
