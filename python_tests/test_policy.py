@@ -18,8 +18,8 @@ def policy():
     )
 
 
-def destructive_call():
-    return ToolCall("publish_report", {"report_id": "r-1"}, "analyst", destructive=True)
+def destructive_call(report_id="r-1"):
+    return ToolCall("publish_report", {"report_id": report_id}, "analyst", destructive=True)
 
 
 def approval_for(call, policy_value, nonce):
@@ -99,6 +99,34 @@ def test_approval_is_bound_to_exact_tool_and_principal(tmp_path):
         now=1_050,
     )
     assert result.decision == "deny"
+
+
+def test_approval_is_bound_to_exact_arguments(tmp_path):
+    policy_value = policy()
+    approved = destructive_call("report-approved")
+    changed = destructive_call("report-other")
+    value = approval_for(approved, policy_value, "e" * 64)
+    result = evaluate_tool_call(
+        changed,
+        policy_value,
+        approval_token=value,
+        approval_key=KEY,
+        nonce_store=nonce_store(tmp_path),
+        now=1_050,
+    )
+    assert result.decision == "deny"
+
+
+def test_non_finite_json_numbers_are_rejected():
+    call = ToolCall("read_report", {"score": float("nan")}, "analyst")
+    assert evaluate_tool_call(call, policy()).decision == "deny"
+
+
+def test_invalid_policy_bounds_are_rejected():
+    import pytest
+
+    with pytest.raises(ValueError):
+        ToolPolicy("bad", frozenset({"read"}), max_argument_bytes=0)
 
 
 def test_oversized_arguments_are_denied():
