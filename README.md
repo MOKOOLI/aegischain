@@ -19,7 +19,7 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 | Application and cloud security | API configuration, container posture, CI/CD and SBOM inventory | Local static checks; no DAST or cloud API scanning |
 | Cryptographic agility | Source-level algorithm inventory and post-quantum migration readiness | Local lexical inventory; no runtime cryptographic verification |
 | Data science and ML | Dataset profiling, robust anomaly detection, distribution drift, optional Isolation Forest | Initial local adapter |
-| Graph intelligence | PageRank, connectivity, duplicate/self-loop signals, structural anomaly scoring | Initial local edge-list adapter |
+| Graph intelligence | PageRank, connectivity, structural anomaly scoring, UTC temporal bursts | Local static and temporal edge-list adapters |
 
 ## Engineering principles
 
@@ -86,7 +86,7 @@ aegis run-assessment --manifest examples/local-graph-assessment.json --workspace
 aegis render-report --manifest examples/local-assessment.json --findings findings.json --output-dir build/aegis-report
 ```
 
-AegisChain is designed around one coordinated assessment and one evidence-linked report across EVM/blockchain, AI/agents, AppSec/API, cloud/container, supply chain, cryptography, data science/ML, data governance, and operational resilience. See [Data Intelligence](docs/DATA_INTELLIGENCE.md), [Graph Intelligence](docs/GRAPH_INTELLIGENCE.md), and [Career Portfolio Guide](docs/CAREER_PORTFOLIO.md) for the analytics engines and portfolio walkthrough. See [the Unified Assessment Model](docs/UNIFIED_ASSESSMENT_MODEL.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [AI/agent security](docs/AI_AGENT_SECURITY.md), and [security policy](SECURITY.md).
+AegisChain is designed around one coordinated assessment and one evidence-linked report across EVM/blockchain, AI/agents, AppSec/API, cloud/container, supply chain, cryptography, data science/ML, data governance, and operational resilience. See [Data Intelligence](docs/DATA_INTELLIGENCE.md), [Graph Intelligence](docs/GRAPH_INTELLIGENCE.md), [Model Evaluation](docs/MODEL_EVALUATION.md), and [Career Portfolio Guide](docs/CAREER_PORTFOLIO.md) for the analytics engines and portfolio walkthrough. See [the Unified Assessment Model](docs/UNIFIED_ASSESSMENT_MODEL.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [AI/agent security](docs/AI_AGENT_SECURITY.md), and [security policy](SECURITY.md).
 
 ## Responsible use
 
