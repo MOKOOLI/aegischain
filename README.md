@@ -18,7 +18,8 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 | AI and LLM security | Tool authorization, approval policy, retrieval and prompt-injection test foundations | Initial policy and corpus primitives; no production LLM integration |
 | Application and cloud security | API configuration, container posture, CI/CD and SBOM inventory | Local static checks; no DAST or cloud API scanning |
 | Cryptographic agility | Source-level algorithm inventory and post-quantum migration readiness | Local lexical inventory; no runtime cryptographic verification |
-| Data science and ML | Dataset profiling, robust anomaly detection, distribution drift, optional Isolation Forest | Initial local adapter |\n| Graph intelligence | PageRank, connectivity, duplicate/self-loop signals, structural anomaly scoring | Initial local edge-list adapter |
+| Data science and ML | Dataset profiling, robust anomaly detection, distribution drift, optional Isolation Forest | Initial local adapter |
+| Graph intelligence | PageRank, connectivity, duplicate/self-loop signals, structural anomaly scoring | Initial local edge-list adapter |
 
 ## Engineering principles
 
@@ -76,7 +77,10 @@ python -m aegischain.slither_json path/to/slither.json
 aegis validate-manifest --manifest examples/local-assessment.json
 
 # Run the available local data/ML adapter and write one unified report
-aegis run-assessment --manifest examples/local-data-assessment.json --workspace-root . --output-dir build/data-report\n\n# Run local graph analytics over the synthetic edge-list example\naegis run-assessment --manifest examples/local-graph-assessment.json --workspace-root . --output-dir build/graph-report
+aegis run-assessment --manifest examples/local-data-assessment.json --workspace-root . --output-dir build/data-report
+
+# Run local graph analytics over the synthetic edge-list example
+aegis run-assessment --manifest examples/local-graph-assessment.json --workspace-root . --output-dir build/graph-report
 
 # Render one report from normalized findings (no scanners are launched)
 aegis render-report --manifest examples/local-assessment.json --findings findings.json --output-dir build/aegis-report
