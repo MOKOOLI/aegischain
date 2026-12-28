@@ -41,6 +41,7 @@ user namespaces must be enabled.
 - The worker accepts only the built-in model-robustness adapter and validates
   the assessment ID and exact target scope against the manifest again.
 - Child output remains unverified and is subject to the parent protocol parser.
+- The selected paired-score CSV is returned as a workspace-relative evidence reference and can be hashed by the unified evidence-provenance writer; raw CSV rows are not copied into the manifest.
 
 The runtime mount list is security-sensitive. Never mount host home, credentials,
 SSH material, cloud configuration, container sockets, or broad host directories.
