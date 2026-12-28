@@ -55,7 +55,6 @@ class ModelEvaluationAdapter(SecurityAdapter):
                 adapter_version=self.version,
                 domain=self.domain,
                 status=status,
-                
                 limitations=(
                     "Expected one local CSV with y_true and y_score columns; no eligible evaluation dataset was found.",
                     "No model training, threshold optimization, data splitting, or deployment is performed.",
