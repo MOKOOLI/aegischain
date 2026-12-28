@@ -185,7 +185,6 @@ contract EvmSecurityFixturesTest {
         assertEq(ledger.credits(recipient), amount, "only signed amount may be credited");
         assertEq(ledger.nonces(signer), 1, "successful authorization consumes one nonce");
     }
-}
 
 
     function test_SecureSignatureIsBoundToChainId() public {
@@ -202,3 +201,5 @@ contract EvmSecurityFixturesTest {
         vm.expectRevert(EIP712NonceLedger.InvalidSignature.selector);
         ledger.execute(recipient, amount, deadline, v, r, s);
     }
+
+}
