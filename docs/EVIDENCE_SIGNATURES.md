@@ -93,6 +93,7 @@ registry. The registry is a small, bounded JSON document with an exact schema:
 ```json
 {
   "schema": "aegischain-trusted-evidence-keys-v1",
+  "registry_version": 1,
   "keys": [
     {
       "key_id": "<64-character lowercase SHA-256 public-key fingerprint>",
@@ -116,6 +117,7 @@ aegis verify-evidence-trusted \\
   --signature build/report/evidence-signature.json \\
   --public-key /trusted/keys/evidence-signing-public.pem \\
   --trusted-keys /trusted/policy/evidence-keys.json \\
+  --minimum-registry-version 7 \\
   --workspace-root .
 ```
 
@@ -131,3 +133,20 @@ status to `revoked`; verifiers must receive the updated registry before that
 revocation can take effect. This is a local policy mechanism, not a PKI,
 transparency service, trusted timestamp, or automatic revocation feed. It
 does not establish the real-world identity of a key owner.
+
+
+### Registry rollback protection
+
+Trusted-key registries carry a monotonically increasing `registry_version`.
+The strict CLI requires `--minimum-registry-version`, which must be retained
+independently of the evidence bundle and registry file. The verifier rejects
+older snapshots. For exact snapshot pinning, pass
+`--expected-registry-digest` using the lowercase SHA-256 value returned by
+`trusted_registry_digest`.
+
+Increment the version for every policy update, including key addition,
+rotation, and revocation. A version floor alone does not detect same-version
+content tampering; pin the exact digest when the expected registry snapshot
+must be immutable. If an attacker can roll back both the registry and the
+independently stored floor, rollback remains possible. The trust anchor is the
+operator-controlled floor/digest and the trusted channel used to provision it.
