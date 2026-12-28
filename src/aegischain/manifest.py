@@ -64,7 +64,8 @@ def validate_manifest(payload: Any) -> None:
         parsed = urlparse(path)
         if parsed.scheme or parsed.netloc or path.startswith(("/", "\\")):
             raise ValueError(f"targets[{index}] must be a relative local path")
-        if ".." in Path(path).parts:
+        normalized_parts = path.replace(chr(92), "/").split("/")
+        if ".." in normalized_parts:
             raise ValueError(f"targets[{index}] cannot escape the workspace")
         if target.get("kind") not in {"source", "repository", "config", "artifact"}:
             raise ValueError(f"targets[{index}].kind is unsupported")
