@@ -33,6 +33,7 @@ def test_robustness_adapter_reports_paired_score_sensitivity(tmp_path):
     assert result.execution_metadata["robustness_flip_rate"] == "0.500000"
     assert result.execution_metadata["robustness_auc_delta"] == "-0.250000"
     assert result.findings == ()
+    assert result.evidence_artifacts == ("model.robustness.csv",)
 
 
 def test_robustness_adapter_skips_unrelated_csv(tmp_path):
