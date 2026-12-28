@@ -149,11 +149,11 @@ def audit_chain_snapshot(
     contiguous = not has_gap and not broken_link
     tip_number = current[-1]["number"]
     finalized_through = (
-        tip_number - required_confirmations if contiguous and not chain_id_changed else None
+        tip_number - required_confirmations if contiguous and not chain_id_changed and not reorg_detected else None
     )
     output_headers: list[dict[str, Any]] = []
     for header, link_status in zip(current, links, strict=True):
-        if not contiguous or chain_id_changed:
+        if not contiguous or chain_id_changed or reorg_detected:
             finality_status = "unknown"
         elif header["number"] <= finalized_through:
             finality_status = "depth_finalized"
