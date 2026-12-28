@@ -32,7 +32,7 @@ def test_hashes_artifact_without_copying_content(tmp_path):
         "size_bytes": len(content),
     }
     assert artifact["previous_entry_hash"] == "0" * 64
-    assert verify_evidence_manifest(result) is True
+    assert verify_evidence_manifest(result, workspace_root=root) is True
     assert "synthetic evidence only" not in serialize_evidence_manifest(result)
 
 
@@ -181,7 +181,7 @@ def test_cli_verifies_valid_evidence_manifest_and_rejects_tampering(tmp_path, mo
     path = tmp_path / "evidence-manifest.json"
     path.write_text(serialize_evidence_manifest(manifest), encoding="utf-8")
 
-    monkeypatch.setattr("sys.argv", ["aegis", "verify-evidence", "--manifest", str(path)])
+    monkeypatch.setattr("sys.argv", ["aegis", "verify-evidence", "--manifest", str(path), "--workspace-root", str(root)])
     assert cli_main() == 0
     assert json.loads(capsys.readouterr().out)["integrity_verified"] is True
 
@@ -206,3 +206,24 @@ def test_cli_rejects_duplicate_keys_and_symlinked_evidence_manifest(tmp_path, mo
     monkeypatch.setattr("sys.argv", ["aegis", "verify-evidence", "--manifest", str(link)])
     assert cli_main() == 2
     assert json.loads(capsys.readouterr().out)["integrity_verified"] is False
+
+
+
+def test_verifier_rehashes_current_workspace_artifact_bytes(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    artifact = root / "trace.json"
+    artifact.write_text("original evidence", encoding="utf-8")
+    manifest = build_evidence_manifest("rehash-test", root, ["trace.json"])
+    assert verify_evidence_manifest(manifest, workspace_root=root) is True
+
+    artifact.write_text("modified evidence", encoding="utf-8")
+    assert verify_evidence_manifest(manifest, workspace_root=root) is False
+
+
+def test_verifier_rejects_unavailable_artifact_when_workspace_verification_requested(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    manifest = build_evidence_manifest("missing-test", root, ["missing.json"])
+    assert verify_evidence_manifest(manifest) is True
+    assert verify_evidence_manifest(manifest, workspace_root=root) is False
