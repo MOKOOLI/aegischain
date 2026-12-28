@@ -283,7 +283,27 @@ class ChainIntelMonitor:
         stale = now > header.timestamp + self.max_observation_age_seconds
         current = self._headers.get(header.number)
         if current is not None and current.block_hash.lower() == header.block_hash.lower():
-            return IngestResult(0, len(batch), (), stale, ())
+            # A repeated block header can carry additional logs when a provider
+            # delivers data in pages. Preserve idempotency per log, not per batch.
+            accepted = 0
+            duplicates = 0
+            block_key = header.block_hash.lower()
+            block_event_keys = self._events_by_block.setdefault(block_key, set())
+            new_events: list[ChainEvent] = []
+            for event in batch:
+                if event.key in self._events:
+                    duplicates += 1
+                    continue
+                self._events[event.key] = event
+                block_event_keys.add(event.key)
+                accepted += 1
+                new_events.append(event)
+            signals = tuple(
+                signal
+                for event in new_events
+                for signal in derive_risk_signals(event, stale_observation=stale)
+            )
+            return IngestResult(accepted, duplicates, (), stale, signals)
 
         reorged: list[str] = []
         if not self._headers:
