@@ -40,7 +40,7 @@ class ModelEvaluationAdapter(SecurityAdapter):
         failures = 0
         for path in sorted(candidates)[:MAX_MODEL_EVALUATION_FILES]:
             try:
-                dataset = _read_csv(path)
+                dataset = _read_csv(path, workspace_root=context.workspace_root)
             except DatasetInputError:
                 if ".evaluation." in path.name:
                     failures += 1
