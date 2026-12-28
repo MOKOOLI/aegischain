@@ -12,12 +12,12 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 
 | Domain | Planned capabilities | Status |
 |---|---|---|
-| Smart contract security | Solidity analysis, exploit reproduction, remediation regression tests | Initial lab |
-| Blockchain intelligence | Event monitoring, privileged-role changes, transaction-risk signals | Planned |
-| DeFi and cross-chain | Oracle assumptions, bridge message validation, replay and validator risks | Planned |
-| AI and LLM security | Prompt-injection testing, RAG boundaries, agent/tool authorization | Planned |
-| Application and cloud security | API, container, Kubernetes, CI/CD and supply-chain checks | Planned |
-| Cryptographic agility | Algorithm inventory and post-quantum migration readiness | Research/planned |
+| Smart contract security | Solidity analysis, local exploit fixtures, remediation regression tests | Local EVM lab and Foundry tests |
+| Blockchain intelligence | Read-only event ingestion, reorg handling, privileged-event signals | Local injected-source monitor; no consensus proof verification |
+| DeFi and cross-chain | Oracle assumptions, proxy/storage risks, signature replay fixtures | Local EVM fixtures; no live bridge or public-chain deployment |
+| AI and LLM security | Tool authorization, approval policy, retrieval and prompt-injection test foundations | Initial policy and corpus primitives; no production LLM integration |
+| Application and cloud security | API configuration, container posture, CI/CD and SBOM inventory | Local static checks; no DAST or cloud API scanning |
+| Cryptographic agility | Source-level algorithm inventory and post-quantum migration readiness | Local lexical inventory; no runtime cryptographic verification |
 | Data science and ML | Dataset profiling, robust anomaly detection, distribution drift, optional Isolation Forest | Initial local adapter |
 
 ## Engineering principles
