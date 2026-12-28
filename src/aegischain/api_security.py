@@ -91,12 +91,10 @@ def _has_anonymous_requirement(security: Any) -> bool:
     )
 
 
-def _effective_security(root: dict[str, Any], path_item: dict[str, Any], operation: dict[str, Any]) -> Any:
-    if "security" in operation:
-        return operation["security"]
-    if "security" in path_item:
-        return path_item["security"]
-    return root.get("security")
+def _effective_security(root: dict[str, Any], operation: dict[str, Any]) -> Any:
+    # OpenAPI defines root-level inheritance and operation-level override;
+    # Path Item Objects do not define a security field.
+    return operation["security"] if "security" in operation else root.get("security")
 
 
 def _operation_findings(path: Path, root: dict[str, Any]) -> list[Finding]:
@@ -112,7 +110,7 @@ def _operation_findings(path: Path, root: dict[str, Any]) -> list[Finding]:
         for method, operation in sorted(path_item.items()):
             if method.lower() not in HTTP_METHODS or not isinstance(operation, dict):
                 continue
-            security = _effective_security(root, path_item, operation)
+            security = _effective_security(root, operation)
             anonymous = security is None or security == [] or _has_anonymous_requirement(security)
             if anonymous:
                 findings.append(_finding(
@@ -151,6 +149,8 @@ def _openapi_findings(path: Path, root: dict[str, Any]) -> list[Finding]:
 
     components = root.get("components")
     schemes = components.get("securitySchemes") if isinstance(components, dict) else None
+    if not isinstance(schemes, dict) and root.get("swagger") == "2.0":
+        schemes = root.get("securityDefinitions")
     if isinstance(schemes, dict):
         for name, scheme in sorted(schemes.items()):
             if isinstance(scheme, dict) and scheme.get("type") == "apiKey" and scheme.get("in") == "query":
@@ -192,6 +192,18 @@ def _openapi_findings(path: Path, root: dict[str, Any]) -> list[Finding]:
                 "Use HTTPS for externally reachable APIs and validate TLS configuration at deployment time.",
                 element,
             ))
+
+    # Swagger 2.0 expresses transport schemes separately from host/basePath.
+    swagger_schemes = root.get("schemes")
+    if root.get("swagger") == "2.0" and isinstance(swagger_schemes, list) and "http" in swagger_schemes:
+        findings.append(_finding(
+            path, "API-TRANSPORT-001",
+            "Swagger 2.0 declares unencrypted HTTP",
+            "The Swagger 2.0 specification includes HTTP as an API transport scheme.",
+            "high",
+            "Remove HTTP from externally reachable API schemes and require HTTPS.",
+            "schemes",
+        ))
     return findings
 
 
