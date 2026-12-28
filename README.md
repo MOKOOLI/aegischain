@@ -49,7 +49,7 @@ docs/
 .github/workflows/
 ```
 
-A first Python finding model and Slither JSON normalizer are also included. Imported findings remain **unverified** until independently reproduced. Additional analyzers and services will be introduced only when their interfaces, threat models, and tests are ready.
+A first Python finding model and Slither JSON normalizer are also included. Imported findings remain **unverified** until independently reproduced. A Python finding model, Slither JSON normalizer, SARIF exporter, and fail-closed agent tool-policy primitive are included. Imported analyzer findings remain **unverified** until independently reproduced. Additional analyzers and services will be introduced only when their interfaces, threat models, and tests are ready.
 
 ## Quick start
 
@@ -64,13 +64,13 @@ forge test -vvv
 
 Python finding normalizer (Python 3.11+):
 
-\`\`\`bash
+```bash
 python -m pip install -e ".[dev]"
 python -m pytest
 python -m aegischain.slither_json path/to/slither.json
-\`\`\`
+```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), and [SECURITY.md](SECURITY.md).
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), [docs/AI_AGENT_SECURITY.md](docs/AI_AGENT_SECURITY.md), and [SECURITY.md](SECURITY.md).
 
 ## Responsible use
 
