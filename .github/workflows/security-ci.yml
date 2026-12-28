@@ -51,7 +51,7 @@ jobs:
         run: forge fmt --check
 
   python:
-    name: Python finding normalizer
+    name: Python finding and policy tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -64,3 +64,37 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Run unit tests
         run: python -m pytest
+
+  slither:
+    name: Slither static analysis
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned Slither
+        run: python -m pip install "slither-analyzer==0.11.6"
+      - name: Install Solidity compiler
+        run: |
+          solc-select install 0.8.24
+          solc-select use 0.8.24
+      - name: Run static analysis
+        run: slither . --json slither-report.json
+      - name: Normalize findings
+        run: |
+          python -m pip install -e .
+          python -m aegischain.slither_json slither-report.json > aegischain-findings.json
+      - name: Upload analyzer evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: slither-evidence
+          path: |
+            slither-report.json
+            aegischain-findings.json
+          if-no-files-found: error
+          retention-days: 14
