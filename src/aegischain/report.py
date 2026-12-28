@@ -58,12 +58,18 @@ def finding_from_dict(payload: Any) -> Finding:
                 raise ValueError(f"location {label} must be a positive integer")
         if start_line is not None and end_line is not None and end_line < start_line:
             raise ValueError("location end_line cannot precede start_line")
+        element_type = item.get("element_type")
+        element_name = item.get("element_name")
+        if element_type is not None and not isinstance(element_type, str):
+            raise ValueError("location element_type must be a string")
+        if element_name is not None and not isinstance(element_name, str):
+            raise ValueError("location element_name must be a string")
         locations.append(EvidenceLocation(
             source_file=source_file,
             start_line=start_line,
             end_line=end_line,
-            element_type=item.get("element_type"),
-            element_name=item.get("element_name"),
+            element_type=element_type,
+            element_name=element_name,
         ))
 
     if not all(isinstance(item, str) and item.strip() for item in payload["evidence"]):
