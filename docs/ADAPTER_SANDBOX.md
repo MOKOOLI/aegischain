@@ -39,11 +39,11 @@ contention, and unsafe runtime mounts remain in the threat model. The runner now
 specialists. The built-in migrations now include data-intelligence, graph-intelligence,
 model-evaluation, and model-robustness. They are selectable independently with
 `--sandbox-data-intelligence`, `--sandbox-graph-intelligence`,
-`--sandbox-model-evaluation`, and `--sandbox-model-robustness` and explicit `--sandbox-python`,
+`--sandbox-model-evaluation`, and `--sandbox-model-robustness`. The `--sandbox-all` batch switch selects all four specialists in one invocation. All modes require explicit `--sandbox-python`,
 `--sandbox-package-root`, plus repeated `--sandbox-runtime-root` arguments. That adapter is replaced with a
 `SandboxedJSONAdapter` only when explicitly selected; if Bubblewrap or the
 requested mounts are unavailable, it fails closed and never falls back to
-in-process execution. Any specialist not explicitly selected remains trusted in-process code. The graph reader uses descriptor-relative no-follow workspace I/O for both static edge lists and temporal event data. See
+in-process execution. Any specialist not explicitly selected remains trusted in-process code. After a successful sandbox subprocess exit, the parent process overwrites child-supplied `mode` and `network` metadata with `bubblewrap` and `disabled`; a child cannot claim that it was sandboxed or network-isolated. These fields attest that the parent observed a successful return from the Bubblewrap runner, not that the host kernel is free of vulnerabilities or that a hostile-code escape test has passed. The graph reader uses descriptor-relative no-follow workspace I/O for both static edge lists and temporal event data. See
 [Sandboxed Model Robustness](SANDBOXED_MODEL_ROBUSTNESS.md) and
 [Sandboxed Model Evaluation](SANDBOXED_MODEL_EVALUATION.md). Deployment must
 test user-namespace availability and bubblewrap behavior on the target host;
@@ -56,3 +56,29 @@ a read-only workspace. See [Sandbox Host Preflight](SANDBOX_PREFLIGHT.md).
 
 No automatic network access, public-target scanning, exploit execution, or
 wallet/transaction operation is introduced.
+
+
+## Batch execution
+
+For a single invocation that selects all four built-in specialists for
+Bubblewrap execution, use `--sandbox-all` together with the explicit runtime
+configuration. This is a convenience selector, not a broader isolation claim:
+it does not sandbox the orchestrator or any future/custom adapter that is not
+one of the four allowlisted built-ins.
+
+```bash
+aegis run-assessment \
+  --manifest assessment.json \
+  --workspace-root ./workspace \
+  --output-dir ./build/aegis-report \
+  --sandbox-all \
+  --sandbox-python /opt/aegis-venv/bin/python \
+  --sandbox-package-root /opt/aegis-venv/lib/python3.12/site-packages \
+  --sandbox-runtime-root /opt/aegis-venv \
+  --sandbox-runtime-root /usr
+```
+
+Runtime roots must be real, non-overlapping, least-privilege directories;
+review the host-specific mount set before running. A host that cannot establish
+the requested namespaces fails closed rather than silently switching to
+in-process execution.
