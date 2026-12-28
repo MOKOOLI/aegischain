@@ -32,7 +32,8 @@ No RPC provider, wallet, signing key, external scanning, or transaction submissi
 - `modules/appsec`: API, dependency, container, and cloud posture checks.
 - `modules/crypto-agility`: cryptographic inventory and post-quantum migration assessment.
 - `modules/data-intelligence`: bounded dataset profiling, anomaly scoring, and drift analysis with optional local ML dependencies.
-- `modules/graph-intelligence`: bounded directed graph features, PageRank, connectivity analysis, structural anomaly scoring, and UTC hourly activity-burst baselines.\n- `modules/model-evaluation`: deterministic threshold and ranking metrics for binary classifiers plus paired clean/perturbed score sensitivity analysis, with explicit single-class semantics.
+- `modules/graph-intelligence`: bounded directed graph features, PageRank, connectivity analysis, structural anomaly scoring, and UTC hourly activity-burst baselines.
+- `modules/model-evaluation`: deterministic threshold and ranking metrics for binary classifiers plus paired clean/perturbed score sensitivity analysis, with explicit single-class semantics.
 - `services/api`: optional FastAPI interface.
 - `apps/console`: optional web console.
 
