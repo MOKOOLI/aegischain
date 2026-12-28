@@ -82,6 +82,12 @@ def audit_chain_snapshot(
     prior = _normalize_headers(previous_headers, label="previous")
     if prior and previous_chain_id is None:
         raise ChainSnapshotError("previous_chain_id is required when previous_headers are supplied")
+    for previous, current_header in zip(prior, prior[1:]):
+        if (
+            current_header["number"] != previous["number"] + 1
+            or current_header["parent_hash"] != previous["hash"]
+        ):
+            raise ChainSnapshotError("previous snapshot must be contiguous and parent-linked")
     if previous_chain_id is not None and (
         type(previous_chain_id) is not int or not 1 <= previous_chain_id <= _MAX_UINT256
     ):
