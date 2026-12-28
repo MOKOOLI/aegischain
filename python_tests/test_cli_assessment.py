@@ -176,3 +176,66 @@ def test_run_assessment_cli_includes_model_robustness_metrics(tmp_path, monkeypa
     )
     assert model["execution_metadata"]["robustness_flip_rate"] == "0.500000"
     assert model["execution_metadata"]["robustness_auc_delta"] == "-0.250000"
+
+def test_cli_can_select_fail_closed_sandboxed_robustness_adapter(tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+    from aegischain import cli
+    from aegischain.sandbox_adapter import SandboxedJSONAdapter
+
+    captured = {}
+    manifest = {
+        "schema_version": "1.0",
+        "assessment_id": "sandbox-cli",
+        "authorization": {
+            "authorized": True,
+            "scope_description": "Owned local fixture",
+        },
+        "targets": [{"kind": "repository", "path": "datasets"}],
+        "modules": {"data_science_ml": True},
+    }
+    monkeypatch.setattr(cli, "load_manifest", lambda path: manifest)
+
+    def fake_run(payload, workspace_root, adapters):
+        captured["adapters"] = adapters
+        return SimpleNamespace(
+            assessment_id="sandbox-cli",
+            execution_status="partial",
+            coverage={"data_science_ml": "failed"},
+            findings=(),
+        )
+
+    monkeypatch.setattr(cli, "run_assessment", fake_run)
+    monkeypatch.setattr(cli, "write_assessment_result", lambda *args, **kwargs: {})
+    monkeypatch.setattr("sys.argv", [
+        "aegis", "run-assessment",
+        "--manifest", str(tmp_path / "manifest.json"),
+        "--workspace-root", str(tmp_path),
+        "--output-dir", str(tmp_path / "report"),
+        "--sandbox-model-robustness",
+        "--sandbox-python", "/usr/bin/python3",
+        "--sandbox-runtime-root", "/usr",
+        "--sandbox-runtime-root", "/opt/python-runtime",
+    ])
+
+    assert cli.main() == 0
+    capsys.readouterr()
+    selected = next(item for item in captured["adapters"] if item.domain == "data_science_ml" and item.name == "model-robustness")
+    assert isinstance(selected, SandboxedJSONAdapter)
+    assert selected.command == ("/usr/bin/python3", "-m", "aegischain.sandbox_worker")
+    assert selected.runtime_roots == ("/usr", "/opt/python-runtime")
+
+
+def test_cli_rejects_partial_sandbox_configuration(tmp_path, monkeypatch, capsys):
+    from aegischain import cli
+
+    monkeypatch.setattr(cli, "load_manifest", lambda path: {})
+    monkeypatch.setattr("sys.argv", [
+        "aegis", "run-assessment",
+        "--manifest", str(tmp_path / "manifest.json"),
+        "--workspace-root", str(tmp_path),
+        "--output-dir", str(tmp_path / "report"),
+        "--sandbox-model-robustness",
+        "--sandbox-python", "/usr/bin/python3",
+    ])
+    assert cli.main() == 2
+    assert "requires" in capsys.readouterr().err
