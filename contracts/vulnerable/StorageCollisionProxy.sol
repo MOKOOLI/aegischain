@@ -22,5 +22,5 @@ contract StorageCollisionProxy {
         }
     }
 
-    receive() external payable {}
+    receive() external payable { }
 }
