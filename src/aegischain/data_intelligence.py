@@ -12,7 +12,6 @@ from dataclasses import dataclass
 import math
 from pathlib import Path
 import statistics
-from typing import Iterable
 
 from .adapter import AdapterContext, AdapterResult, AdapterStatus, SecurityAdapter
 from .finding import EvidenceLocation, Finding, stable_fingerprint
@@ -326,7 +325,7 @@ class DataIntelligenceAdapter(SecurityAdapter):
                         continue
                     if resolved.is_relative_to(context.workspace_root):
                         candidates.add(resolved)
-                    if len(candidates) >= MAX_DATASETS:
+                    if len(candidates) >= MAX_DATASETS + 1:
                         break
 
         findings: list[Finding] = []
