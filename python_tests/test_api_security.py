@@ -2,7 +2,8 @@ import json
 
 import pytest
 
-from aegischain.api_security import inspect_api_file, scan_api_security
+from aegischain.adapter import AdapterContext, AdapterStatus
+from aegischain.api_security import APISecurityAdapter, inspect_api_file, scan_api_security
 
 
 def write_json(tmp_path, name, payload):
@@ -115,3 +116,42 @@ def test_results_are_deterministic_for_input_order(tmp_path):
         "cors": {"allow_origins": "*"}
     })
     assert scan_api_security([first, second]) == scan_api_security([second, first])
+
+
+
+def test_swagger_2_http_and_query_api_key_are_flagged(tmp_path):
+    path = write_json(tmp_path, "swagger.json", {
+        "swagger": "2.0",
+        "schemes": ["https", "http"],
+        "securityDefinitions": {
+            "legacy": {"type": "apiKey", "in": "query", "name": "api_key"}
+        },
+        "paths": {},
+    })
+    rules = {item.rule_id for item in inspect_api_file(path)}
+    assert "API-TRANSPORT-001" in rules
+    assert "API-AUTH-002" in rules
+
+
+def test_adapter_executes_only_when_web_api_module_is_enabled(tmp_path):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    write_json(workspace, "openapi.json", {
+        "openapi": "3.0.3",
+        "paths": {"/health": {"get": {"responses": {}}}},
+    })
+    manifest = {
+        "schema_version": "1.0",
+        "assessment_id": "api-security-test",
+        "authorization": {
+            "authorized": True,
+            "scope_description": "Owned local JSON fixture for automated tests",
+        },
+        "targets": [{"kind": "repository", "path": "workspace"}],
+        "modules": {"web_api_appsec": True},
+    }
+    context = AdapterContext.from_manifest(manifest, tmp_path)
+    result = APISecurityAdapter().execute(context)
+    assert result.status is AdapterStatus.COMPLETED
+    assert any(item.rule_id == "API-AUTH-001" for item in result.findings)
+    assert result.execution_metadata["network"] == "disabled"
