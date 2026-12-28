@@ -135,7 +135,7 @@ def _operation_findings(path: Path, root: dict[str, Any]) -> list[Finding]:
                 if isinstance(name, str) and name.strip().lower().replace("-", "_") in SENSITIVE_QUERY_NAMES:
                     findings.append(_finding(
                         path, "API-AUTH-002",
-                        f"Credential-like query parameter: {name}",
+                        f"Credential-like query parameter: {name} on {method.upper()} {route}",
                         "A query parameter name commonly used for credentials or API keys was declared. Query values can be retained in browser history, logs, analytics, and intermediary systems.",
                         "high",
                         "Use an authorization header or another protocol-appropriate secret transport; redact credentials from logs and rotate any exposed values.",
@@ -186,7 +186,7 @@ def _openapi_findings(path: Path, root: dict[str, Any]) -> list[Finding]:
         if parsed.scheme.lower() == "http":
             findings.append(_finding(
                 path, "API-TRANSPORT-001",
-                "OpenAPI server uses unencrypted HTTP",
+                f"OpenAPI server uses unencrypted HTTP at {element}",
                 "A declared server URL uses the HTTP scheme. This may expose traffic to interception or modification unless protected by another trusted transport layer.",
                 "high",
                 "Use HTTPS for externally reachable APIs and validate TLS configuration at deployment time.",
@@ -198,7 +198,7 @@ def _openapi_findings(path: Path, root: dict[str, Any]) -> list[Finding]:
     if root.get("swagger") == "2.0" and isinstance(swagger_schemes, list) and "http" in swagger_schemes:
         findings.append(_finding(
             path, "API-TRANSPORT-001",
-            "Swagger 2.0 declares unencrypted HTTP",
+            "Swagger 2.0 declares unencrypted HTTP via schemes",
             "The Swagger 2.0 specification includes HTTP as an API transport scheme.",
             "high",
             "Remove HTTP from externally reachable API schemes and require HTTPS.",
@@ -228,7 +228,7 @@ def _cors_findings(path: Path, document: Any) -> list[Finding]:
                     if wildcard:
                         findings.append(_finding(
                             path, "API-CORS-001",
-                            "CORS allows every origin",
+                            f"CORS allows every origin at {pointer}.{key}",
                             "A JSON configuration explicitly allows the wildcard origin. This broadens which browser origins may read responses; actual impact depends on credentials, response sensitivity, and server behavior.",
                             "medium",
                             "Allow only trusted, explicitly enumerated origins. Do not reflect arbitrary Origin headers.",
