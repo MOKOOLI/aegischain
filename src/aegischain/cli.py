@@ -16,6 +16,7 @@ from .model_robustness_adapter import ModelRobustnessAdapter
 from .sandboxed_adapters import model_evaluation_sandbox_adapter, model_robustness_sandbox_adapter
 from .evidence_provenance import verify_evidence_manifest
 from .secure_io import read_regular_file_nofollow
+from .chain_integrity import ChainSnapshotError, audit_chain_snapshot
 
 
 def _unique_json_object(pairs):
@@ -30,6 +31,8 @@ def _unique_json_object(pairs):
 def main() -> int:
     parser = argparse.ArgumentParser(prog="aegis", description="AegisChain local security assessment tools")
     commands = parser.add_subparsers(dest="command", required=True)
+    chain = commands.add_parser("audit-chain-snapshot", help="audit a local block-header snapshot without network access")
+    chain.add_argument("--input", required=True, help="path to a local JSON snapshot")
     verify = commands.add_parser("verify-evidence", help="verify the linked integrity chain in an evidence manifest")
     verify.add_argument("--manifest", required=True, help="path to evidence-manifest.json")
     verify.add_argument("--workspace-root", default=".", help="root used to resolve and verify every hashed evidence artifact")
@@ -54,6 +57,26 @@ def main() -> int:
     run.add_argument("--sandbox-runtime-root", action="append", default=[], help="read-only runtime directory; repeat for each required non-overlapping root")
     run.add_argument("--sandbox-bwrap", help="optional absolute bubblewrap executable path")
     args = parser.parse_args()
+
+    if args.command == "audit-chain-snapshot":
+        try:
+            raw = read_regular_file_nofollow(args.input, max_bytes=5_000_000)
+            payload = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
+            if not isinstance(payload, dict):
+                raise ValueError("snapshot must be a JSON object")
+            allowed = {"chain_id", "headers", "required_confirmations", "provider_label", "previous_chain_id", "previous_headers"}
+            if set(payload).difference(allowed) or not {"chain_id", "headers"}.issubset(payload):
+                raise ValueError("snapshot fields do not match the schema")
+            result = audit_chain_snapshot(**payload)
+            print(json.dumps(result, sort_keys=True, ensure_ascii=False))
+            if result["snapshot_status"] == "consistent":
+                return 0
+            if result["snapshot_status"] in {"partial", "reorg_detected"}:
+                return 1
+            return 2
+        except (OSError, ValueError, UnicodeError, json.JSONDecodeError, RecursionError, ChainSnapshotError):
+            print(json.dumps({"snapshot_status": "invalid", "error": "invalid snapshot input"}, sort_keys=True))
+            return 2
 
     if args.command == "verify-evidence":
         try:
