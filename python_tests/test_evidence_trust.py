@@ -53,7 +53,7 @@ def test_unknown_and_revoked_keys_are_rejected(tmp_path):
 
 def test_registry_rejects_duplicate_keys_and_unknown_fields():
     key_id = "a" * 64
-    duplicate = {"schema": SCHEMA, "keys": [
+    duplicate = {"schema": SCHEMA, "registry_version": 1, "keys": [
         {"key_id": key_id, "status": "active", "purpose": "evidence-signing"},
         {"key_id": key_id, "status": "revoked", "purpose": "evidence-signing"},
     ]}
@@ -76,7 +76,7 @@ def test_registry_rejects_invalid_status_and_purpose():
     key_id = "b" * 64
     with pytest.raises(EvidenceTrustPolicyError, match="status"):
         load_trusted_key_registry(json.dumps(_registry(key_id, ["active"])).encode())
-    wrong_purpose = {"schema": SCHEMA, "keys": [
+    wrong_purpose = {"schema": SCHEMA, "registry_version": 1, "keys": [
         {"key_id": key_id, "status": "active", "purpose": "approval-hmac"}
     ]}
     with pytest.raises(EvidenceTrustPolicyError, match="purpose"):
@@ -91,7 +91,6 @@ def test_trusted_verification_cli_requires_active_registry(tmp_path, monkeypatch
     from aegischain.cli import main as cli_main
 
     manifest, public, envelope = _fixture(tmp_path)
-    private = None
     # Recreate a matching signer so the detached envelope and public PEM are
     # independently persisted as ordinary local test fixtures.
     signer = Ed25519PrivateKey.generate()
