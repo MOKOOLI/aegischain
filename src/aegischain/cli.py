@@ -55,6 +55,12 @@ def main() -> int:
     verify_signature.add_argument("--signature", required=True, help="detached signature JSON")
     verify_signature.add_argument("--public-key", required=True, help="trusted PEM Ed25519 public key")
     verify_signature.add_argument("--workspace-root", help="optional root used to rehash evidence artifacts")
+    verify_trusted = commands.add_parser("verify-evidence-trusted", help="verify evidence signature against an independently provisioned trusted-key registry")
+    verify_trusted.add_argument("--manifest", required=True, help="path to evidence-manifest.json")
+    verify_trusted.add_argument("--signature", required=True, help="detached signature JSON")
+    verify_trusted.add_argument("--public-key", required=True, help="PEM Ed25519 public key")
+    verify_trusted.add_argument("--trusted-keys", required=True, help="trusted registry provisioned through an independent trusted channel")
+    verify_trusted.add_argument("--workspace-root", help="optional root used to rehash evidence artifacts")
     verify = commands.add_parser("verify-evidence", help="verify the linked integrity chain in an evidence manifest")
     verify.add_argument("--manifest", required=True, help="path to evidence-manifest.json")
     verify.add_argument("--workspace-root", default=".", help="root used to resolve and verify every hashed evidence artifact")
@@ -207,6 +213,30 @@ def main() -> int:
         except (OSError, ValueError, UnicodeError, json.JSONDecodeError, RecursionError):
             verified = False
         print(json.dumps({"signature_verified": verified}, sort_keys=True))
+        return 0 if verified else 2
+
+    if args.command == "verify-evidence-trusted":
+        try:
+            from .evidence_signatures import load_ed25519_public_key
+            from .evidence_trust import load_trusted_key_registry, verify_evidence_signature_with_registry
+
+            raw_manifest = read_regular_file_nofollow(args.manifest, max_bytes=1_000_000)
+            manifest = json.loads(raw_manifest.decode("utf-8"), object_pairs_hook=_unique_json_object)
+            raw_signature = read_regular_file_nofollow(args.signature, max_bytes=16_384)
+            envelope = json.loads(raw_signature.decode("utf-8"), object_pairs_hook=_unique_json_object)
+            public_pem = read_regular_file_nofollow(args.public_key, max_bytes=16_384)
+            registry_raw = read_regular_file_nofollow(args.trusted_keys, max_bytes=65_536)
+            public_key = load_ed25519_public_key(public_pem)
+            registry = load_trusted_key_registry(registry_raw)
+            verified = verify_evidence_signature_with_registry(manifest, envelope, public_key, registry)
+            if verified and args.workspace_root is not None:
+                verified = verify_evidence_manifest(manifest, workspace_root=args.workspace_root)
+        except ImportError:
+            print("trusted evidence verification requires the optional 'signatures' dependency", file=sys.stderr)
+            return 2
+        except (OSError, ValueError, UnicodeError, json.JSONDecodeError, RecursionError):
+            verified = False
+        print(json.dumps({"trusted_signature_verified": verified}, sort_keys=True))
         return 0 if verified else 2
 
     if args.command == "verify-evidence":
