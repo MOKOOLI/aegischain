@@ -1,13 +1,13 @@
 # Migrating the first built-in adapter to the sandbox
 
-The model-robustness specialist can now be run through the JSON subprocess
-protocol instead of executing inside the orchestrator process.
+The model-robustness specialist can run through the JSON subprocess protocol
+instead of executing inside the orchestrator process.
 
 ## Opt-in CLI
 
 Install AegisChain into the Python environment that will be visible inside the
-sandbox. Then select the minimum runtime directories needed by that Python
-interpreter, its standard library, AegisChain package, and native libraries:
+sandbox. Select the minimum runtime directories needed by that interpreter,
+its standard library, the package, and native libraries:
 
 ```bash
 aegis run-assessment \
@@ -16,12 +16,15 @@ aegis run-assessment \
   --output-dir build/robustness-report \
   --sandbox-model-robustness \
   --sandbox-python /absolute/path/to/python \
+  --sandbox-package-root /absolute/path/to/site-packages \
   --sandbox-runtime-root /absolute/path/to/python/runtime \
   --sandbox-runtime-root /absolute/path/to/site-packages
 ```
 
-The package root must be the directory containing the `aegischain` package, and must be a real directory inside one of the selected runtime roots.
-Repeat `--sandbox-runtime-root` for each required non-overlapping directory.
+The package root is the directory containing the `aegischain` package. It
+must be a real directory inside one of the selected runtime roots. Repeat
+`--sandbox-runtime-root` for each required non-overlapping directory.
+
 The workspace is mounted read-only at `/workspace`; runtime roots are mounted
 read-only at their original paths. Bubblewrap must be available and Linux
 user namespaces must be enabled.
