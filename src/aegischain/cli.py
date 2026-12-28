@@ -10,6 +10,7 @@ from .manifest import load_manifest
 from .report import write_report
 from .execution import run_assessment, write_assessment_result
 from .data_intelligence import DataIntelligenceAdapter
+from .graph_intelligence import GraphIntelligenceAdapter
 
 
 def main() -> int:
@@ -53,7 +54,7 @@ def main() -> int:
             result = run_assessment(
                 manifest,
                 args.workspace_root,
-                [DataIntelligenceAdapter()],
+                [DataIntelligenceAdapter(), GraphIntelligenceAdapter()],
             )
             paths = write_assessment_result(result, args.output_dir)
         except (ValueError, OSError, json.JSONDecodeError) as exc:
