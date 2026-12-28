@@ -3,8 +3,9 @@ pragma solidity 0.8.24;
 
 /// @notice Local EIP-712 example with chain/contract domain binding, nonce, deadline, and low-s checks.
 contract EIP712NonceLedger {
-    bytes32 private constant DOMAIN_TYPEHASH =
-        keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
+    bytes32 private constant DOMAIN_TYPEHASH = keccak256(
+        "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
+    );
     bytes32 private constant NAME_HASH = keccak256("AegisChain Signature Ledger");
     bytes32 private constant VERSION_HASH = keccak256("1");
     bytes32 private constant ACTION_TYPEHASH =
