@@ -196,10 +196,30 @@ def render_markdown(report: dict[str, Any]) -> str:
             lines.append("")
         if item.get("remediation"):
             lines.extend(["Remediation:", "", _escape_markdown(item["remediation"]), ""])
+    correlations = report.get("cross_domain_correlations", [])
+    lines.extend(["## Cross-domain correlations", ""])
+    if not correlations:
+        lines.append("No cross-domain correlation hypotheses were produced.")
+        lines.append("")
+    else:
+        for item in correlations:
+            lines.extend([
+                "### Shared source location — hypothesis (low confidence)",
+                "",
+                f"- Source file: {_escape_markdown(str(item.get('source_file', 'unknown')))}",
+                f"- Domains: {_escape_markdown(', '.join(item.get('domains', [])))}",
+                f"- Related findings: {int(item.get('finding_count', 0))}",
+                f"- Commit binding: {_escape_markdown(str(item.get('source_commit_binding', 'unbound')))}",
+                f"- Correlation ID: {_escape_markdown(str(item.get('correlation_id', '')))}",
+                "",
+            ])
+            for limitation in item.get("limitations", []):
+                lines.append(f"- {_escape_markdown(str(limitation))}")
+            lines.append("")
     lines.extend([
         "## Interpretation",
         "",
-        "This report only summarizes supplied normalized findings. Configured modules are not evidence of scanner execution. Findings remain unverified unless their verification state says otherwise. Absence of findings does not establish security.",
+        "This report only summarizes supplied normalized findings. Configured modules are not evidence of scanner execution. Findings remain unverified unless their verification state says otherwise. Cross-domain associations are low-confidence hypotheses and do not establish common cause, exploitability, or increased severity. Absence of findings does not establish security.",
         "",
     ])
     return "\n".join(lines)
