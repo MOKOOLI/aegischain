@@ -44,3 +44,10 @@ A zero-finding result must never be interpreted as proof of security. Coverage a
 ## Initial implementation boundary
 
 The adapter contract and tests are infrastructure only. They do not add a new scanner. The existing Slither JSON normalizer remains an importer for analyzer output and does not invoke Slither itself. The first executable specialist adapter should be the local Foundry/EVM adapter, followed by deterministic AI-agent adversarial fixtures.
+
+
+## Parent-owned execution metadata
+
+The orchestrator overwrites boundary-related metadata after an adapter returns. It records `mode`, `network`, `execution_boundary`, and `isolation_status` from the host-side adapter type and the sandbox bridge's parent-controlled result, never from arbitrary child claims. It also computes a deterministic `invocation_digest`; Bubblewrap selections additionally receive a `runtime_config_digest` covering the declared argv, runtime-root paths, Bubblewrap path, and resource policy.
+
+These SHA-256 values are reproducibility identifiers, not signatures or proof of execution. The runtime configuration digest does not hash interpreter, library, kernel, or Bubblewrap binary contents. `in_process_trusted` explicitly means the orchestrator did not isolate that adapter. `bubblewrap_failed_closed` means the requested boundary was not established; it must not be reported as network-disabled.
