@@ -35,6 +35,7 @@ def main() -> int:
     run.add_argument("--source-commit", help="optional full Git commit SHA to bind into the evidence manifest")
     run.add_argument("--sandbox-model-robustness", action="store_true", help="run model-robustness in the Linux bubblewrap sandbox; no in-process fallback")
     run.add_argument("--sandbox-python", help="absolute Python executable visible inside the sandbox")
+    run.add_argument("--sandbox-package-root", help="absolute installed AegisChain package directory visible inside the sandbox")
     run.add_argument("--sandbox-runtime-root", action="append", default=[], help="read-only runtime directory; repeat for each required non-overlapping root")
     run.add_argument("--sandbox-bwrap", help="optional absolute bubblewrap executable path")
     args = parser.parse_args()
@@ -61,15 +62,16 @@ def main() -> int:
             manifest = load_manifest(args.manifest)
             adapters = [DataIntelligenceAdapter(), GraphIntelligenceAdapter(), ModelEvaluationAdapter()]
             if args.sandbox_model_robustness:
-                if not args.sandbox_python or not args.sandbox_runtime_root:
-                    raise ValueError("--sandbox-model-robustness requires --sandbox-python and at least one --sandbox-runtime-root")
+                if not args.sandbox_python or not args.sandbox_package_root or not args.sandbox_runtime_root:
+                    raise ValueError("--sandbox-model-robustness requires --sandbox-python, --sandbox-package-root, and at least one --sandbox-runtime-root")
                 adapters.append(model_robustness_sandbox_adapter(
                     python_executable=args.sandbox_python,
                     runtime_roots=args.sandbox_runtime_root,
+                    package_root=args.sandbox_package_root,
                     bwrap_path=args.sandbox_bwrap,
                 ))
             else:
-                if args.sandbox_python or args.sandbox_runtime_root or args.sandbox_bwrap:
+                if args.sandbox_python or args.sandbox_package_root or args.sandbox_runtime_root or args.sandbox_bwrap:
                     raise ValueError("sandbox runtime options require --sandbox-model-robustness")
                 adapters.append(ModelRobustnessAdapter())
             result = run_assessment(manifest, args.workspace_root, adapters)
