@@ -53,6 +53,7 @@ Use only after checking that the linked PRs and CI runs are still accessible and
 - Designed a modular Python/Solidity security assessment architecture with a shared finding schema, deterministic fingerprints, explicit authorization scope, and JSON/Markdown/SARIF reporting.
 - Implemented local EVM security fixtures and regression tests covering reentrancy, access control, proxy initialization/storage collision, and signature replay.
 - Built a bounded data-intelligence adapter using robust anomaly scoring, optional scikit-learn Isolation Forest, and Population Stability Index drift signals.
+- Implemented directed graph analytics with PageRank, weakly connected components, degree outlier scoring, and pseudonymized node evidence.
 - Added local static analysis foundations for API, container, CI/CD, software supply chain, and cryptographic inventory.
 - Integrated CI checks for Python tests, Foundry tests, repository hygiene, and Slither evidence artifacts.
 
