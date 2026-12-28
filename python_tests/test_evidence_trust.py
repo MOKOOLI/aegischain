@@ -109,17 +109,26 @@ def test_trusted_verification_cli_requires_active_registry(tmp_path, monkeypatch
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
     ))
     registry_path = tmp_path / "trusted-keys.json"
-    registry_path.write_text(json.dumps(_registry(public_key_fingerprint(public))), encoding="utf-8")
-    monkeypatch.setattr(sys, "argv", [
+    registry = _registry(public_key_fingerprint(public))
+    registry_path.write_text(json.dumps(registry), encoding="utf-8")
+    argv = [
         "aegis", "verify-evidence-trusted", "--manifest", str(manifest_path),
         "--signature", str(signature_path), "--public-key", str(public_path),
         "--trusted-keys", str(registry_path), "--minimum-registry-version", "1",
         "--workspace-root", str(workspace),
-    ])
+    ]
+    monkeypatch.setattr(sys, "argv", argv)
     assert cli_main() == 0
     assert json.loads(capsys.readouterr().out)["trusted_signature_verified"] is True
 
-    registry_path.write_text(json.dumps(_registry(public_key_fingerprint(public), "revoked")), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", argv[:-2] + ["--minimum-registry-version", "2", "--workspace-root", str(workspace)])
+    assert cli_main() == 2
+    assert json.loads(capsys.readouterr().out)["trusted_signature_verified"] is False
+
+    registry["registry_version"] = 2
+    registry["keys"][0]["status"] = "revoked"
+    registry_path.write_text(json.dumps(registry), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", argv[:-2] + ["--minimum-registry-version", "2", "--workspace-root", str(workspace)])
     assert cli_main() == 2
     assert json.loads(capsys.readouterr().out)["trusted_signature_verified"] is False
 
