@@ -63,6 +63,8 @@ class ToolPolicy:
             raise ValueError("max_argument_bytes must be a positive integer")
         if type(self.max_approval_ttl_seconds) is not int or self.max_approval_ttl_seconds < 1:
             raise ValueError("max_approval_ttl_seconds must be a positive integer")
+        if type(self.require_approval_for_destructive) is not bool:
+            raise ValueError("require_approval_for_destructive must be boolean")
 
 
 class ApprovalVerifier(Protocol):
@@ -135,6 +137,8 @@ def evaluate_tool_call(
             )
         if type(now) is not int or now < 0:
             return _deny("current time is required to validate approval", policy, digest)
+        if not isinstance(approval_receipt, ApprovalReceipt):
+            return _deny("approval receipt has an invalid type", policy, digest)
         receipt = approval_receipt
         receipt_strings = (
             receipt.approval_id, receipt.issuer, receipt.principal, receipt.tool_name,
