@@ -19,7 +19,8 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 | Application and cloud security | API configuration, container posture, CI/CD and SBOM inventory | Local static checks; no DAST or cloud API scanning |
 | Cryptographic agility | Source-level algorithm inventory and post-quantum migration readiness | Local lexical inventory; no runtime cryptographic verification |
 | Data science and ML | Dataset profiling, drift, Isolation Forest, classifier evaluation, paired score robustness | Local profiling and model-evaluation adapters |
-| Graph intelligence | PageRank, connectivity, structural anomaly scoring, UTC temporal bursts | Local static and temporal edge-list adapters |\n| Cross-domain correlation | Shared-source hypotheses across security domains, commit-aware grouping | Deterministic, low-confidence correlation hints; no severity escalation |
+| Graph intelligence | PageRank, connectivity, structural anomaly scoring, UTC temporal bursts | Local static and temporal edge-list adapters |
+| Cross-domain correlation | Shared-source hypotheses across security domains, commit-aware grouping | Deterministic, low-confidence correlation hints; no severity escalation |
 
 ## Engineering principles
 
