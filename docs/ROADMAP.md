@@ -40,12 +40,12 @@ Status labels describe implementation state, not ambition.
 - [ ] CI/CD and software supply-chain checks.
 - [ ] Optional local-first API and console.
 
-## Milestone 6 — Cryptographic agility
+## Milestone 6 — Data science and machine learning\n- [x] Bounded local CSV profiling and data-quality signals.\n- [x] Robust MAD anomaly baseline and optional pinned Isolation Forest.\n- [x] Population Stability Index drift signal.\n- [x] Keep raw values out of findings and mark model outputs unverified.\n- [ ] Add temporal validation, graph features, and model evaluation metrics.\n- [ ] Add adversarial ML fixtures for poisoning, evasion, and leakage.\n- [ ] Add explainability and calibration evaluation for supervised models.\n\n## Milestone 7 — Cryptographic agility
 - [ ] Cryptographic dependency inventory.
 - [ ] NIST PQC algorithm and protocol migration checklist.
 - [ ] Interoperability and performance test harnesses.
 - [ ] No custom cryptographic primitive implementation.
 
-## Release gate
+## Milestone 8 — Cryptographic agility
 
 A milestone is complete only when code exists, tests run, evidence is retained, limitations are documented, and the security review is recorded.
