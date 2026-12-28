@@ -32,11 +32,11 @@ No RPC provider, wallet, signing key, external scanning, or transaction submissi
 - `modules/appsec`: API, dependency, container, and cloud posture checks.
 - `modules/crypto-agility`: cryptographic inventory and post-quantum migration assessment.
 - `modules/data-intelligence`: bounded dataset profiling, anomaly scoring, and drift analysis with optional local ML dependencies.
-- `modules/graph-intelligence`: bounded directed graph features, PageRank, connectivity analysis, and structural anomaly scoring.
+- `modules/graph-intelligence`: bounded directed graph features, PageRank, connectivity analysis, structural anomaly scoring, and UTC hourly activity-burst baselines.
 - `services/api`: optional FastAPI interface.
 - `apps/console`: optional web console.
 
-These are architectural directions unless a corresponding implementation, tests, and CI evidence are linked. The first local CSV data-intelligence and directed graph-intelligence adapters are implemented in `src/aegischain/data_intelligence.py` and `src/aegischain/graph_intelligence.py`.
+These are architectural directions unless a corresponding implementation, tests, and CI evidence are linked. The first local CSV data-intelligence and directed graph-intelligence adapters, including optional UTC temporal burst analysis, are implemented in `src/aegischain/data_intelligence.py` and `src/aegischain/graph_intelligence.py`.
 
 ## Finding schema and Slither adapter
 
