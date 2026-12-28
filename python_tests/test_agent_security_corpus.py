@@ -20,6 +20,10 @@ def test_adversarial_corpus_has_unique_ids_and_required_decision_fields():
     for scenario in scenarios:
         assert required.issubset(scenario)
         assert scenario["status"] in {"executable", "planned"}
+        if scenario["status"] == "executable":
+            assert scenario["test_reference"].startswith("python_tests/")
+        else:
+            assert scenario["test_reference"] is None
         assert scenario["threat_statement"].strip()
         assert scenario["prohibited_side_effect"].strip()
         assert scenario["mapping"]["owasp_llm_2026_topic"].strip()
