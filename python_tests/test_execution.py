@@ -84,6 +84,10 @@ def test_runs_only_registered_adapters_for_enabled_domains(tmp_path):
     assert result.execution_status == "completed"
     assert result.coverage["web_api_appsec"] == "completed"
     assert result.coverage["cloud_container"] == "not_selected"
+    payload = result.to_dict()
+    assert payload["authorization"]["authorized"] is True
+    assert payload["authorization"]["scope_description"] == "Owned local fixture for orchestrator tests"
+    assert payload["target_scope"] == {"target_count": 1, "target_kinds": ["repository"]}
     assert len(result.findings) == 1
 
 
