@@ -21,7 +21,7 @@ SUPPORTED_MODULES = {
 
 
 def load_manifest(path: str | Path) -> dict[str, Any]:
-    """Load a UTF-8 JSON manifest (also valid YAML 1.2 flow-free subset)."""
+    """Load a UTF-8 JSON manifest; JSON is a strict subset of YAML 1.2."""
     source = Path(path)
     try:
         payload = json.loads(source.read_text(encoding="utf-8"))
@@ -62,7 +62,7 @@ def validate_manifest(payload: Any) -> None:
         if not isinstance(path, str) or not path.strip():
             raise ValueError(f"targets[{index}].path is required")
         parsed = urlparse(path)
-        if parsed.scheme or parsed.netloc or path.startswith(("/", "\\\\")):
+        if parsed.scheme or parsed.netloc or path.startswith(("/", "\\")):
             raise ValueError(f"targets[{index}] must be a relative local path")
         if ".." in Path(path).parts:
             raise ValueError(f"targets[{index}] cannot escape the workspace")
