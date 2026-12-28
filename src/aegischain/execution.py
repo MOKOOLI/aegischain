@@ -27,6 +27,9 @@ _METADATA_ALLOWLIST = frozenset({
     "invocation_digest", "blocks_considered", "components_considered", "model", "anomaly_method",
     "datasets_considered", "rows_analyzed", "features_analyzed", "model_version",
     "nodes_analyzed", "edges_analyzed", "components_analyzed", "graph_model", "temporal_analysis",
+    "evaluation_status", "evaluation_dataset_count", "evaluation_samples", "evaluation_threshold",
+    "evaluation_precision", "evaluation_recall", "evaluation_specificity", "evaluation_f1",
+    "evaluation_balanced_accuracy", "evaluation_roc_auc", "evaluation_brier_score",
 })
 _MAX_ARTIFACT_REFS = 100
 _MAX_ARTIFACT_REF_CHARS = 512
