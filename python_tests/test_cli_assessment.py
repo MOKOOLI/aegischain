@@ -131,3 +131,48 @@ def test_run_assessment_cli_includes_model_evaluation_metrics(tmp_path, monkeypa
     assert model["execution_metadata"]["evaluation_samples"] == "4"
     assert model["execution_metadata"]["evaluation_roc_auc"] == "1.000000"
     assert model["execution_metadata"]["evaluation_f1"] == "1.000000"
+
+
+
+def test_run_assessment_cli_includes_model_robustness_metrics(tmp_path, monkeypatch, capsys):
+    workspace = tmp_path / "workspace"
+    datasets = workspace / "datasets"
+    datasets.mkdir(parents=True)
+    with (datasets / "classifier.robustness.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["y_true", "clean_score", "perturbed_score"])
+        writer.writerows([
+            [0, 0.1, 0.1], [0, 0.2, 0.7],
+            [1, 0.8, 0.4], [1, 0.9, 0.9],
+        ])
+
+    manifest = workspace / "assessment.json"
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0",
+        "assessment_id": "cli-model-robustness",
+        "authorization": {
+            "authorized": True,
+            "scope_description": "Owned synthetic paired model scores",
+        },
+        "targets": [{"kind": "repository", "path": "datasets"}],
+        "modules": {"data_science_ml": True},
+    }), encoding="utf-8")
+    output = workspace / "build" / "robustness-report"
+
+    monkeypatch.setattr("sys.argv", [
+        "aegis", "run-assessment",
+        "--manifest", str(manifest),
+        "--workspace-root", str(workspace),
+        "--output-dir", str(output),
+    ])
+
+    assert main() == 0
+    response = json.loads(capsys.readouterr().out)
+    assert response["coverage"]["data_science_ml"] == "completed"
+    report = json.loads((output / "assessment.json").read_text(encoding="utf-8"))
+    model = next(
+        item for item in report["executions"]
+        if item["adapter_name"] == "model-robustness"
+    )
+    assert model["execution_metadata"]["robustness_flip_rate"] == "0.500000"
+    assert model["execution_metadata"]["robustness_auc_delta"] == "-0.250000"
