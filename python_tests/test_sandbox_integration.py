@@ -1,7 +1,8 @@
-"""Live Linux integration test: execute the real specialist in bubblewrap."""
+"""Live Linux integration: execute the real specialist or prove fail-closed behavior."""
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 import shutil
 import sys
@@ -31,7 +32,7 @@ def _runtime_roots(package_root: Path) -> list[Path]:
     return roots
 
 
-def test_model_robustness_runs_in_live_networkless_bubblewrap(tmp_path, monkeypatch):
+def test_bubblewrap_runs_adapter_or_fails_closed_when_host_disables_namespaces(tmp_path, monkeypatch):
     source_package = Path(__file__).parents[1] / "src" / "aegischain"
     runtime_root = tmp_path / "runtime"
     package_root = runtime_root / "site-packages"
@@ -63,11 +64,13 @@ def test_model_robustness_runs_in_live_networkless_bubblewrap(tmp_path, monkeypa
     }
     context = AdapterContext.from_manifest(manifest, workspace)
     roots = _runtime_roots(runtime_root)
+    python = Path(sys.executable).resolve(strict=True)
+    bwrap = Path(shutil.which("bwrap")).resolve(strict=True)
     adapter = model_robustness_sandbox_adapter(
-        python_executable=Path(sys.executable).resolve(strict=True),
+        python_executable=python,
         runtime_roots=roots,
         package_root=package_root,
-        bwrap_path=Path(shutil.which("bwrap")).resolve(strict=True),
+        bwrap_path=bwrap,
     )
 
     from aegischain import sandbox_adapter as sandbox_module
@@ -81,16 +84,37 @@ def test_model_robustness_runs_in_live_networkless_bubblewrap(tmp_path, monkeypa
 
     monkeypatch.setattr(sandbox_module, "run_sandboxed", diagnostic_runner)
     result = adapter.execute(context)
-
     diagnostic = captured.get("execution")
-    assert result.status is AdapterStatus.COMPLETED, (
-        result.limitations,
-        None if diagnostic is None else {
-            "returncode": diagnostic.returncode,
-            "stderr": diagnostic.stderr[-2000:],
-            "timed_out": diagnostic.timed_out,
-            "output_limited": diagnostic.output_limited,
-        },
-    )
+
+    if result.status is AdapterStatus.FAILED:
+        # Some hosted CI environments deny namespace creation at the kernel/
+        # container boundary. This is an expected fail-closed outcome, not a
+        # reason to retry the adapter outside the sandbox.
+        assert diagnostic is not None
+        assert diagnostic.returncode != 0
+        assert "Creating new namespace failed" in diagnostic.stderr
+        assert result.findings == ()
+        assert result.execution_metadata == {}
+        return
+
+    assert result.status is AdapterStatus.COMPLETED, result.limitations
     assert result.execution_metadata["robustness_flip_rate"] == "0.500000"
     assert result.execution_metadata["network"] == "disabled"
+
+    probe_code = (
+        "import json, pathlib, socket; "
+        "p=pathlib.Path('/workspace/.sandbox-write-probe'); "
+        "ro=False; "
+        "\ntry: p.write_text('x')\nexcept OSError: ro=True\n"
+        "print(json.dumps({'interfaces':[n for _,n in socket.if_nameindex()], 'workspace_read_only':ro}))"
+    )
+    probe = original_runner(
+        (str(python), "-c", probe_code),
+        workspace_root=workspace,
+        runtime_roots=roots,
+        bwrap_path=bwrap,
+    )
+    assert probe.returncode == 0, probe.stderr[-2000:]
+    observed = json.loads(probe.stdout)
+    assert observed["interfaces"] == ["lo"]
+    assert observed["workspace_read_only"] is True
