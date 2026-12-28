@@ -181,6 +181,12 @@ class SandboxedJSONAdapter(SecurityAdapter):
                 )
             ):
                 raise SandboxProtocolError("sandbox execution metadata has an invalid shape")
+            # The child process is untrusted with respect to its own execution
+            # claims. These fields are set by the parent only after run_sandboxed
+            # returned a successful zero exit status.
+            trusted_metadata = dict(metadata)
+            trusted_metadata["mode"] = "bubblewrap"
+            trusted_metadata["network"] = "disabled"
             return AdapterResult(
                 adapter_name=self.name,
                 adapter_version=self.version,
@@ -189,7 +195,7 @@ class SandboxedJSONAdapter(SecurityAdapter):
                 findings=findings,
                 evidence_artifacts=artifacts,
                 limitations=limitations,
-                execution_metadata=metadata,
+                execution_metadata=trusted_metadata,
             )
         except (json.JSONDecodeError, SandboxProtocolError):
             return self._failed("Sandboxed adapter returned an invalid response.")
