@@ -10,7 +10,8 @@ bounded, read-only, and compliant with the project's execution policy.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Iterable, Mapping
@@ -22,11 +23,12 @@ from .manifest import SUPPORTED_MODULES
 from .report import render_markdown
 from .sarif import to_sarif
 from .risk_correlation import correlate_cross_domain_findings
+from .sandbox_adapter import SandboxedJSONAdapter
 
 _METADATA_ALLOWLIST = frozenset({
     "mode", "network", "files_considered", "migration_status",
     "pqc_reference", "target_commit", "tool_version", "config_digest",
-    "invocation_digest", "blocks_considered", "components_considered", "model", "anomaly_method",
+    "invocation_digest", "runtime_config_digest", "execution_boundary", "isolation_status", "blocks_considered", "components_considered", "model", "anomaly_method",
     "datasets_considered", "rows_analyzed", "features_analyzed", "model_version",
     "nodes_analyzed", "edges_analyzed", "components_analyzed", "graph_model", "temporal_analysis",
     "evaluation_status", "evaluation_dataset_count", "evaluation_samples", "evaluation_threshold",
@@ -136,6 +138,74 @@ def _safe_metadata(metadata: Mapping[str, str]) -> dict[str, str]:
             if normalized and len(normalized) <= 256 and not any(ord(ch) < 32 for ch in normalized):
                 safe[key] = normalized
     return safe
+
+
+def _execution_attestation(
+    adapter: SecurityAdapter,
+    context: AdapterContext,
+    result: AdapterResult | None,
+) -> dict[str, str]:
+    """Create parent-owned, deterministic execution metadata.
+
+    Only the exact built-in sandbox bridge can be labeled as Bubblewrap. A
+    child-provided metadata field never decides the execution boundary.
+    """
+    sandboxed = type(adapter) is SandboxedJSONAdapter
+    config_digest: str | None = None
+    if sandboxed:
+        sandbox_config = {
+            "command": list(adapter.command),
+            "runtime_roots": [str(item) for item in adapter.runtime_roots],
+            "bwrap_path": str(adapter.bwrap_path) if adapter.bwrap_path is not None else None,
+            "policy": asdict(adapter.policy),
+        }
+        config_digest = hashlib.sha256(
+            json.dumps(sandbox_config, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+        ).hexdigest()
+
+    target_scope = [
+        {"kind": kind, "path": path.relative_to(context.workspace_root).as_posix()}
+        for kind, path in zip(context.target_kinds, context.target_paths, strict=True)
+    ]
+    invocation = {
+        "assessment_id": context.assessment_id,
+        "adapter": {"name": adapter.name, "version": adapter.version, "domain": adapter.domain},
+        "target_scope": target_scope,
+        "runtime_config_digest": config_digest,
+    }
+    invocation_digest = hashlib.sha256(
+        json.dumps(invocation, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+    ).hexdigest()
+
+    child_boundary_confirmed = (
+        sandboxed
+        and result is not None
+        and result.execution_metadata.get("mode") == "bubblewrap"
+        and result.execution_metadata.get("network") == "disabled"
+    )
+    if child_boundary_confirmed:
+        mode = "bubblewrap"
+        network = "disabled"
+        isolation = "established"
+    elif sandboxed:
+        mode = "bubblewrap_failed_closed"
+        network = "not_established"
+        isolation = "failed_closed"
+    else:
+        mode = "in_process_trusted"
+        network = "not_enforced"
+        isolation = "not_isolated"
+
+    metadata = {
+        "mode": mode,
+        "network": network,
+        "execution_boundary": "bubblewrap" if sandboxed else "in_process_trusted",
+        "isolation_status": isolation,
+        "invocation_digest": invocation_digest,
+    }
+    if config_digest is not None:
+        metadata["runtime_config_digest"] = config_digest
+    return metadata
 
 
 def _safe_artifacts(artifacts: tuple[str, ...]) -> tuple[str, ...]:
@@ -249,7 +319,10 @@ def run_assessment(
                         limitations=tuple(
                             item[:_MAX_LIMITATION_CHARS] for item in result.limitations
                         ),
-                        execution_metadata=_safe_metadata(result.execution_metadata),
+                        execution_metadata={
+                            **_safe_metadata(result.execution_metadata),
+                            **_execution_attestation(adapter, context, result),
+                        },
                     )
                     findings.extend(result.findings)
                 except Exception as exc:
@@ -262,6 +335,7 @@ def run_assessment(
                             "Adapter execution failed; exception details were suppressed. "
                             f"Failure type: {type(exc).__name__}.",
                         ),
+                        execution_metadata=_execution_attestation(adapter, context, None),
                     )
             executions.append(execution)
             domain_statuses[domain].append(execution.status)
