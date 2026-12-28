@@ -14,11 +14,15 @@ from .graph_intelligence import GraphIntelligenceAdapter
 from .model_evaluation_adapter import ModelEvaluationAdapter
 from .model_robustness_adapter import ModelRobustnessAdapter
 from .sandboxed_adapters import model_evaluation_sandbox_adapter, model_robustness_sandbox_adapter
+from .evidence_provenance import verify_evidence_manifest
+from .secure_io import read_regular_file_nofollow
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="aegis", description="AegisChain local security assessment tools")
     commands = parser.add_subparsers(dest="command", required=True)
+    verify = commands.add_parser("verify-evidence", help="verify the linked integrity chain in an evidence manifest")
+    verify.add_argument("--manifest", required=True, help="path to evidence-manifest.json")
     validate = commands.add_parser("validate-manifest", help="validate authorization and local assessment scope")
     validate.add_argument("--manifest", required=True, help="path to a JSON assessment manifest")
     render = commands.add_parser("render-report", help="render normalized findings into JSON, Markdown, and SARIF")
@@ -40,6 +44,16 @@ def main() -> int:
     run.add_argument("--sandbox-runtime-root", action="append", default=[], help="read-only runtime directory; repeat for each required non-overlapping root")
     run.add_argument("--sandbox-bwrap", help="optional absolute bubblewrap executable path")
     args = parser.parse_args()
+
+    if args.command == "verify-evidence":
+        try:
+            raw = read_regular_file_nofollow(args.manifest, max_bytes=1_000_000)
+            payload = json.loads(raw.decode("utf-8"))
+            verified = verify_evidence_manifest(payload)
+        except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
+            verified = False
+        print(json.dumps({"integrity_verified": verified}, sort_keys=True))
+        return 0 if verified else 2
 
     if args.command == "validate-manifest":
         try:
