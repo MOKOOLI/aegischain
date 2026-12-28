@@ -17,7 +17,7 @@ def manifest(*, enabled=True, kind="repository", path="."):
             "scope_description": "Owned local fixture used by automated tests",
         },
         "targets": [{"kind": kind, "path": path}],
-        "modules": {"evm_smart_contract": enabled},
+        "modules": {"evm_smart_contract": enabled, "ai_agent_llm": not enabled},
     }
 
 
