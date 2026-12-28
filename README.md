@@ -97,6 +97,7 @@ aegis verify-evidence --manifest build/aegis-report/evidence-manifest.json --wor
 # Optional: sign and verify the manifest using an independently trusted Ed25519 key
 # aegis sign-evidence --manifest build/aegis-report/evidence-manifest.json --private-key /secure/private.pem --signature-output build/aegis-report/evidence-signature.json --workspace-root .
 # aegis verify-evidence-signature --manifest build/aegis-report/evidence-manifest.json --signature build/aegis-report/evidence-signature.json --public-key /trusted/public.pem --workspace-root .
+# aegis verify-evidence-trusted --manifest build/aegis-report/evidence-manifest.json --signature build/aegis-report/evidence-signature.json --public-key /trusted/public.pem --trusted-keys /trusted/evidence-keys.json --minimum-registry-version 7 --workspace-root .
 
 # Audit a synthetic local block-header snapshot (no RPC or network access)
 aegis audit-chain-snapshot --input examples/local-chain-snapshot.json
