@@ -18,8 +18,9 @@ def model_robustness_sandbox_adapter(
     """Create the model-robustness specialist as a fail-closed subprocess.
 
     Runtime roots are operator-selected, read-only directories containing the
-    Python executable, standard library, installed AegisChain package, and
-    required native libraries. No in-process fallback is configured.
+    Python executable, standard library, the directory containing the installed
+    AegisChain package, and required native libraries. No in-process fallback
+    is configured.
     """
     executable = Path(python_executable)
     if not executable.is_absolute():
