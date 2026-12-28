@@ -44,7 +44,8 @@ The Python API is available from `aegischain.evidence_trust`:
   bytes.
 - `public_key_fingerprint(public_key)` computes the pinned fingerprint.
 - `trusted_registry_digest(registry)` returns a stable SHA-256 digest of the
-  normalized registry.
+  normalized registry; key entries are sorted by fingerprint before hashing, so
+  entry order does not change the digest.
 - `verify_evidence_signature_with_registry(...)` requires an active matching
   key, a minimum registry version, an optional exact registry digest, and a
   valid manifest integrity chain and Ed25519 signature.
