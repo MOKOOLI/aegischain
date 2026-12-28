@@ -46,3 +46,45 @@ def test_run_assessment_cli_writes_unified_artifacts(tmp_path, monkeypatch, caps
     report = json.loads((output / "assessment.json").read_text(encoding="utf-8"))
     assert report["authorization"]["authorized"] is True
     assert report["execution_status"] == "completed"
+
+
+
+def test_run_assessment_cli_supports_graph_intelligence(tmp_path, monkeypatch, capsys):
+    import csv
+
+    workspace = tmp_path / "workspace"
+    datasets = workspace / "datasets"
+    datasets.mkdir(parents=True)
+    with (datasets / "network.edges.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["source", "target"])
+        for index in range(20):
+            writer.writerow(["hub", f"node-{index}"])
+            writer.writerow([f"node-{index}", f"peer-{index}"])
+
+    manifest = workspace / "graph-assessment.json"
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0",
+        "assessment_id": "cli-graph-assessment",
+        "authorization": {
+            "authorized": True,
+            "scope_description": "Owned synthetic graph edge list",
+        },
+        "targets": [{"kind": "repository", "path": "datasets"}],
+        "modules": {"graph_intelligence": True},
+    }), encoding="utf-8")
+    output = workspace / "build" / "graph-report"
+
+    monkeypatch.setattr("sys.argv", [
+        "aegis", "run-assessment",
+        "--manifest", str(manifest),
+        "--workspace-root", str(workspace),
+        "--output-dir", str(output),
+    ])
+
+    assert main() == 0
+    response = json.loads(capsys.readouterr().out)
+    assert response["assessment_id"] == "cli-graph-assessment"
+    assert response["coverage"]["graph_intelligence"] == "completed"
+    report = json.loads((output / "assessment.json").read_text(encoding="utf-8"))
+    assert report["executions"][0]["adapter_name"] == "graph-intelligence"
