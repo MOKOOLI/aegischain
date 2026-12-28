@@ -83,6 +83,8 @@ def test_overlapping_snapshot_comparison_detects_reorganization_start_and_depth(
     assert result["reorg_detected"] is True
     assert result["reorg_start_height"] == 101
     assert result["reorg_depth"] == 2
+    assert result["finalized_through"] is None
+    assert all(item["finality_status"] == "unknown" for item in result["headers"])
 
 
 def test_chain_id_change_invalidates_comparison_without_claiming_reorg():
