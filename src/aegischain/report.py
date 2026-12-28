@@ -1,4 +1,4 @@
-"""Deterministic multi-domain assessment report generation."""
+""""Deterministic multi-domain assessment report generation."""
 
 from __future__ import annotations
 
@@ -99,6 +99,23 @@ def finding_from_dict(payload: Any) -> Finding:
     )
 
 
+def _finding_sort_key(item: Finding) -> tuple[Any, ...]:
+    """Order every serialized field so output is independent of input ordering."""
+    locations = tuple(sorted((
+        location.source_file or "",
+        location.start_line or 0,
+        location.end_line or 0,
+        location.element_type or "",
+        location.element_name or "",
+    ) for location in item.locations))
+    return (
+        item.fingerprint, item.rule_id, item.title, item.analyzer,
+        item.analyzer_version or "", item.severity, item.confidence,
+        item.verification, item.description, locations,
+        tuple(sorted(item.evidence)), item.remediation or "", item.target_commit or "",
+    )
+
+
 def build_report(manifest: dict[str, Any], findings: list[Finding]) -> dict[str, Any]:
     """Build a stable report; configured modules are not misrepresented as executed."""
     validate_manifest(manifest)
@@ -107,7 +124,7 @@ def build_report(manifest: dict[str, Any], findings: list[Finding]) -> dict[str,
         module: ("configured_not_executed" if module in enabled else "not_selected")
         for module in sorted(SUPPORTED_MODULES)
     }
-    ordered = sorted(findings, key=lambda item: (item.fingerprint, item.rule_id, item.title))
+    ordered = sorted(findings, key=_finding_sort_key)
     severity_counts = Counter(item.severity for item in ordered)
     verification_counts = Counter(item.verification for item in ordered)
     return {
@@ -185,7 +202,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         "This report only summarizes supplied normalized findings. Configured modules are not evidence of scanner execution. Findings remain unverified unless their verification state says otherwise. Absence of findings does not establish security.",
         "",
     ])
-    return "\n".join(lines)
+    return "\\n".join(lines)
 
 
 def write_report(manifest_path: str | Path, findings_path: str | Path, output_dir: str | Path) -> dict[str, str]:
@@ -196,13 +213,14 @@ def write_report(manifest_path: str | Path, findings_path: str | Path, output_di
     if not isinstance(raw_findings, list):
         raise ValueError("findings input must be a JSON array")
     findings = [finding_from_dict(item) for item in raw_findings]
+    findings = sorted(findings, key=_finding_sort_key)
     report = build_report(manifest, findings)
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
     outputs = {
-        "report.json": json.dumps(report, sort_keys=True, indent=2, ensure_ascii=False) + "\n",
+        "report.json": json.dumps(report, sort_keys=True, indent=2, ensure_ascii=False) + "\\n",
         "report.md": render_markdown(report),
-        "report.sarif": json.dumps(to_sarif(findings), sort_keys=True, indent=2, ensure_ascii=False) + "\n",
+        "report.sarif": json.dumps(to_sarif(findings), sort_keys=True, indent=2, ensure_ascii=False) + "\\n",
     }
     paths = {}
     for filename, content in outputs.items():
