@@ -92,6 +92,7 @@ def test_bubblewrap_runs_adapter_or_fails_closed_when_host_disables_namespaces(t
     diagnostic = captured.get("execution")
 
     if result.status is AdapterStatus.FAILED:
+        print("model-robustness: expected fail-closed path; host denied namespace creation")
         # Some hosted CI environments deny namespace creation at the kernel/
         # container boundary. This is an expected fail-closed outcome, not a
         # reason to retry the adapter outside the sandbox.
@@ -102,6 +103,7 @@ def test_bubblewrap_runs_adapter_or_fails_closed_when_host_disables_namespaces(t
         assert result.execution_metadata == {}
         return
 
+    print("model-robustness: positive isolated execution path")
     assert result.status is AdapterStatus.COMPLETED, result.limitations
     assert result.execution_metadata["robustness_flip_rate"] == "0.500000"
     assert result.execution_metadata["network"] == "disabled"
@@ -176,6 +178,7 @@ def test_bubblewrap_runs_model_evaluation_or_fails_closed_when_host_disables_nam
     diagnostic = captured.get("execution")
 
     if result.status is AdapterStatus.FAILED:
+        print("model-evaluation: expected fail-closed path; host denied namespace creation")
         assert diagnostic is not None
         assert diagnostic.returncode != 0
         assert "Creating new namespace failed" in diagnostic.stderr
@@ -183,6 +186,7 @@ def test_bubblewrap_runs_model_evaluation_or_fails_closed_when_host_disables_nam
         assert result.execution_metadata == {}
         return
 
+    print("model-evaluation: positive isolated execution path")
     assert result.status is AdapterStatus.COMPLETED, result.limitations
     assert result.execution_metadata["evaluation_roc_auc"] == "1.000000"
     assert result.execution_metadata["evaluation_samples"] == "4"
@@ -237,6 +241,7 @@ def _run_new_specialist_integration(tmp_path, monkeypatch, *, adapter_name, fact
     diagnostic = captured.get("execution")
 
     if result.status is AdapterStatus.FAILED:
+        print(f"{adapter_name}: expected fail-closed path; host denied namespace creation")
         assert diagnostic is not None
         assert diagnostic.returncode != 0
         assert "Creating new namespace failed" in diagnostic.stderr
@@ -244,6 +249,7 @@ def _run_new_specialist_integration(tmp_path, monkeypatch, *, adapter_name, fact
         assert result.execution_metadata == {}
         return
 
+    print(f"{adapter_name}: positive isolated execution path")
     assert result.status is AdapterStatus.COMPLETED, result.limitations
     assert result.execution_metadata["network"] == "disabled"
     assert result.execution_metadata["datasets_considered"] == "1"
