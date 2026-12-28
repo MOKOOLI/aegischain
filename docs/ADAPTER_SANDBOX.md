@@ -82,3 +82,14 @@ Runtime roots must be real, non-overlapping, least-privilege directories;
 review the host-specific mount set before running. A host that cannot establish
 the requested namespaces fails closed rather than silently switching to
 in-process execution.
+
+
+## Strict JSON protocol parsing
+
+The parent and worker reject duplicate object properties and non-finite JSON
+numbers (`NaN`, `Infinity`, and `-Infinity`). The parent also rejects
+invalid UTF-8 output, enforces the encoded response byte limit, and validates
+the exact response envelope before accepting findings. These checks prevent
+Python's permissive JSON extensions or malformed Unicode from entering the
+normalized assessment record. They do not make a specialist's analytical
+conclusions trustworthy; findings remain unverified.
