@@ -30,6 +30,7 @@ SUPPORTED_MODULES = {
     "cryptography_pqc",
     "data_privacy_governance",
     "data_science_ml",
+    "graph_intelligence",
     "operational_resilience",
 }
 
