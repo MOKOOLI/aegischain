@@ -18,7 +18,7 @@ def policy():
     )
 
 
-class TestApprovalVerifier:
+class FakeApprovalVerifier:
     """Deterministic test double; production must verify a real signature."""
 
     def __init__(self):
@@ -79,7 +79,7 @@ def test_destructive_tool_requires_action_bound_approval():
 
 def test_valid_action_bound_approval_is_accepted_once():
     call = destructive_call()
-    verifier = TestApprovalVerifier()
+    verifier = FakeApprovalVerifier()
     receipt = approval_for(call)
 
     result = evaluate_tool_call(
@@ -96,7 +96,7 @@ def test_valid_action_bound_approval_is_accepted_once():
 
 
 def test_approval_for_different_arguments_cannot_authorize_action():
-    verifier = TestApprovalVerifier()
+    verifier = FakeApprovalVerifier()
     approved = destructive_call({"report_id": "r-1"})
     attempted = destructive_call({"report_id": "r-2"})
 
@@ -111,7 +111,7 @@ def test_approval_for_different_arguments_cannot_authorize_action():
 
 
 def test_approval_cannot_be_reused_by_another_principal():
-    verifier = TestApprovalVerifier()
+    verifier = FakeApprovalVerifier()
     approved = destructive_call(principal="analyst-a")
     attempted = destructive_call(principal="analyst-b")
 
@@ -125,7 +125,7 @@ def test_approval_cannot_be_reused_by_another_principal():
 
 
 def test_expired_approval_is_denied_before_verifier():
-    verifier = TestApprovalVerifier()
+    verifier = FakeApprovalVerifier()
     call = destructive_call()
     result = evaluate_tool_call(
         call, policy(), now=201,
@@ -137,7 +137,7 @@ def test_expired_approval_is_denied_before_verifier():
 
 
 def test_overlong_approval_lifetime_is_denied():
-    verifier = TestApprovalVerifier()
+    verifier = FakeApprovalVerifier()
     call = destructive_call()
     receipt = approval_for(call, issued_at=100, expires_at=500)
 
@@ -149,7 +149,7 @@ def test_overlong_approval_lifetime_is_denied():
 
 
 def test_invalid_signature_is_denied():
-    verifier = TestApprovalVerifier()
+    verifier = FakeApprovalVerifier()
     call = destructive_call()
     receipt = approval_for(call, signature="forged")
 
@@ -198,7 +198,7 @@ def test_invalid_approval_receipt_type_fails_closed():
     call = destructive_call()
     result = evaluate_tool_call(
         call, policy(), now=150, approval_receipt={"approval_id": "forged"},
-        approval_verifier=TestApprovalVerifier(),
+        approval_verifier=FakeApprovalVerifier(),
     )
     assert result.decision == "deny"
     assert "invalid type" in result.reason
