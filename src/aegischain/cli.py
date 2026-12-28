@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tempfile
 
 from .manifest import load_manifest
 from .report import write_report
@@ -22,6 +23,7 @@ from .sandboxed_adapters import (
 from .evidence_provenance import verify_evidence_manifest
 from .secure_io import read_regular_file_nofollow
 from .chain_integrity import ChainSnapshotError, audit_chain_snapshot
+from .sandbox import SandboxError, SandboxPolicy, run_sandboxed
 
 
 def _unique_json_object(pairs):
@@ -36,6 +38,10 @@ def _unique_json_object(pairs):
 def main() -> int:
     parser = argparse.ArgumentParser(prog="aegis", description="AegisChain local security assessment tools")
     commands = parser.add_subparsers(dest="command", required=True)
+    doctor = commands.add_parser("sandbox-doctor", help="verify local Bubblewrap namespace, network, and read-only workspace isolation")
+    doctor.add_argument("--sandbox-python", required=True, help="absolute Python executable visible inside the sandbox")
+    doctor.add_argument("--sandbox-runtime-root", action="append", required=True, help="read-only runtime directory; repeat for each required non-overlapping root")
+    doctor.add_argument("--sandbox-bwrap", help="optional absolute bubblewrap executable path")
     chain = commands.add_parser("audit-chain-snapshot", help="audit a local block-header snapshot without network access")
     chain.add_argument("--input", required=True, help="path to a local JSON snapshot")
     verify = commands.add_parser("verify-evidence", help="verify the linked integrity chain in an evidence manifest")
@@ -64,6 +70,57 @@ def main() -> int:
     run.add_argument("--sandbox-runtime-root", action="append", default=[], help="read-only runtime directory; repeat for each required non-overlapping root")
     run.add_argument("--sandbox-bwrap", help="optional absolute bubblewrap executable path")
     args = parser.parse_args()
+
+    if args.command == "sandbox-doctor":
+        probe = (
+            "import json,pathlib,socket; "
+            "p=pathlib.Path('/workspace/.aegis-sandbox-write-probe'); "
+            "writable=False; "
+            "\\ntry: p.write_text('probe'); writable=True; p.unlink()"
+            "\\nexcept OSError: pass; "
+            "print(json.dumps({'interfaces':sorted({name for _,name in socket.if_nameindex()}),"
+            "'workspace_read_only':not writable},sort_keys=True))"
+        )
+        try:
+            with tempfile.TemporaryDirectory(prefix="aegis-sandbox-doctor-") as workspace:
+                execution = run_sandboxed(
+                    (args.sandbox_python, "-c", probe),
+                    workspace_root=workspace,
+                    runtime_roots=args.sandbox_runtime_root,
+                    policy=SandboxPolicy(timeout_seconds=8, cpu_seconds=4),
+                    bwrap_path=args.sandbox_bwrap,
+                )
+            if execution.returncode != 0 or execution.timed_out or execution.output_limited:
+                raise SandboxError("sandbox preflight process did not complete safely")
+            observed = json.loads(execution.stdout)
+            interfaces = observed.get("interfaces")
+            isolated = (
+                isinstance(interfaces, list)
+                and interfaces == ["lo"]
+                and observed.get("workspace_read_only") is True
+            )
+            if not isolated:
+                print(json.dumps({
+                    "sandbox_status": "unsafe",
+                    "network_isolated": False,
+                    "workspace_read_only": observed.get("workspace_read_only") is True,
+                }, sort_keys=True))
+                return 2
+            print(json.dumps({
+                "sandbox_status": "available",
+                "network_isolated": True,
+                "workspace_read_only": True,
+                "interfaces": interfaces,
+            }, sort_keys=True))
+            return 0
+        except (OSError, ValueError, SandboxError, json.JSONDecodeError, TypeError):
+            print(json.dumps({
+                "sandbox_status": "unavailable",
+                "network_isolated": False,
+                "workspace_read_only": False,
+                "error": "sandbox preflight could not establish the requested isolation",
+            }, sort_keys=True))
+            return 2
 
     if args.command == "audit-chain-snapshot":
         try:
