@@ -79,6 +79,13 @@ python -m aegischain.slither_json path/to/slither.json
 # Check that this host can enforce the Bubblewrap isolation boundary
 aegis sandbox-doctor --sandbox-python /absolute/path/to/python --sandbox-runtime-root /absolute/path/to/python/runtime
 
+# Run all four built-in specialists through Bubblewrap in one batch:
+aegis run-assessment --manifest assessment.json --workspace-root . --output-dir build/aegis-report \\
+  --sandbox-all --sandbox-python /absolute/path/to/python \\
+  --sandbox-package-root /absolute/path/to/site-packages \\
+  --sandbox-runtime-root /absolute/path/to/python/runtime \\
+  --sandbox-runtime-root /usr
+
 # Validate an explicitly authorized, local-only assessment manifest
 aegis validate-manifest --manifest examples/local-assessment.json
 
