@@ -339,13 +339,19 @@ class DataIntelligenceAdapter(SecurityAdapter):
                 dataset_findings = analyze_dataset(dataset, context.workspace_root)
                 findings.extend(dataset_findings)
                 methods.update(
-                    "isolation_forest" if item.analyzer == "data_intelligence" and item.rule_id == "ML-UNSUPERVISED-ANOMALY" and "Isolation Forest" in item.evidence[0] else "robust_mad"
-                    for item in dataset_findings if item.rule_id == "ML-UNSUPERVISED-ANOMALY"
+                    item.evidence[0].split(";", 1)[0].split("=", 1)[1]
+                    for item in dataset_findings
+                    if item.rule_id == "ML-UNSUPERVISED-ANOMALY"
+                    and item.evidence and item.evidence[0].startswith("Method=")
                 )
             except DatasetInputError:
                 failures += 1
 
-        status = AdapterStatus.PARTIAL if failures or len(candidates) > MAX_DATASETS else AdapterStatus.COMPLETED
+        status = (
+            AdapterStatus.SKIPPED if not candidates
+            else AdapterStatus.PARTIAL if failures or len(candidates) > MAX_DATASETS
+            else AdapterStatus.COMPLETED
+        )
         limitations = [
             "CSV only; Parquet, Arrow, Excel, image, text embeddings, and streaming sources are not analyzed.",
             "Isolation Forest is used only when the optional scikit-learn extra is installed; otherwise a robust MAD baseline is used.",
