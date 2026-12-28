@@ -18,6 +18,7 @@ MAX_CORRELATION_GROUPS = 100
 MAX_FINDINGS_PER_GROUP = 50
 _MAX_PATH_CHARS = 512
 _ZERO_COMMIT = "unbound"
+_COMMIT_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 
 
 def _safe_source_path(value: str | None) -> str | None:
@@ -64,7 +65,7 @@ def correlate_cross_domain_findings(
         if len(domains) != 1:
             continue
         domain = next(iter(domains))
-        commit = finding.target_commit or _ZERO_COMMIT
+        commit = finding.target_commit if isinstance(finding.target_commit, str) and _COMMIT_RE.fullmatch(finding.target_commit) else _ZERO_COMMIT
         for location in finding.locations:
             path = _safe_source_path(location.source_file)
             if path is not None:
