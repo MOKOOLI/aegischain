@@ -36,9 +36,9 @@ directories. The executable must live inside one of them.
 This is a Linux namespace sandbox, not a virtual machine or a formal security
 proof. Kernel vulnerabilities, namespace configuration, host resource
 contention, and unsafe runtime mounts remain in the threat model. The runner now has a `SandboxedJSONAdapter` bridge for new or migrated
-specialists. The first built-in migration is the model-robustness specialist, selectable
-with `--sandbox-model-robustness` and explicit `--sandbox-python` plus repeated
-`--sandbox-runtime-root` arguments. That adapter is replaced with a
+specialists. The first built-in migration is the model-robustness specialist,
+selectable with `--sandbox-model-robustness` and explicit `--sandbox-python`,
+`--sandbox-package-root`, plus repeated `--sandbox-runtime-root` arguments. That adapter is replaced with a
 `SandboxedJSONAdapter` only when explicitly selected; if Bubblewrap or the
 requested mounts are unavailable, it fails closed and never falls back to
 in-process execution. Other in-process adapters remain trusted code. See
