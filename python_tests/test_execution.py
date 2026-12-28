@@ -192,3 +192,27 @@ def test_write_assessment_result_creates_three_deterministic_artifacts(tmp_path)
     payload = json.loads((tmp_path / "out" / "assessment.json").read_text(encoding="utf-8"))
     assert payload["execution_status"] == "completed"
     assert json.loads((tmp_path / "out" / "assessment.sarif").read_text(encoding="utf-8"))["version"] == "2.1.0"
+
+
+
+def test_data_science_adapter_runs_through_unified_orchestrator(tmp_path):
+    import csv
+    from aegischain.data_intelligence import DataIntelligenceAdapter
+
+    dataset = tmp_path / "events.csv"
+    with dataset.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["value", "signal"])
+        for index in range(39):
+            writer.writerow([index, index * 2])
+        writer.writerow([40, 100_000])
+
+    modules = {name: False for name in manifest()["modules"]}
+    modules["data_science_ml"] = True
+    payload = manifest(enabled=modules)
+    result = run_assessment(payload, tmp_path, [DataIntelligenceAdapter()])
+
+    assert result.coverage["data_science_ml"] == "completed"
+    assert result.executions[0].adapter_name == "data-intelligence"
+    assert result.executions[0].status is AdapterStatus.COMPLETED
+    assert result.to_dict()["target_scope"]["target_kinds"] == ["repository"]
