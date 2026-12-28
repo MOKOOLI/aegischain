@@ -65,6 +65,7 @@ def test_worker_rejects_target_scope_mismatch_without_leaking_details(tmp_path, 
     request = {
         "protocol_version": "1.0",
         "assessment_id": "worker-test",
+        "adapter_name": "model-robustness",
         "target_scope": [{"kind": "repository", "path": "../outside"}],
         "manifest": _manifest(),
     }
