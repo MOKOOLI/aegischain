@@ -84,6 +84,7 @@ def main() -> int:
     run.add_argument("--sandbox-graph-intelligence", action="store_true", help="run graph-intelligence in the Linux bubblewrap sandbox; no in-process fallback")
     run.add_argument("--sandbox-model-evaluation", action="store_true", help="run model-evaluation in the Linux bubblewrap sandbox; no in-process fallback")
     run.add_argument("--sandbox-model-robustness", action="store_true", help="run model-robustness in the Linux bubblewrap sandbox; no in-process fallback")
+    run.add_argument("--sandbox-all", action="store_true", help="run all four built-in specialist adapters through Bubblewrap; no in-process fallback for these specialists")
     run.add_argument("--sandbox-python", help="absolute Python executable visible inside the sandbox")
     run.add_argument("--sandbox-package-root", help="absolute directory containing the installed aegischain package")
     run.add_argument("--sandbox-runtime-root", action="append", default=[], help="read-only runtime directory; repeat for each required non-overlapping root")
@@ -276,10 +277,10 @@ def main() -> int:
         try:
             manifest = load_manifest(args.manifest)
             sandbox_names = {
-                "data-intelligence": args.sandbox_data_intelligence,
-                "graph-intelligence": args.sandbox_graph_intelligence,
-                "model-evaluation": args.sandbox_model_evaluation,
-                "model-robustness": args.sandbox_model_robustness,
+                "data-intelligence": args.sandbox_all or args.sandbox_data_intelligence,
+                "graph-intelligence": args.sandbox_all or args.sandbox_graph_intelligence,
+                "model-evaluation": args.sandbox_all or args.sandbox_model_evaluation,
+                "model-robustness": args.sandbox_all or args.sandbox_model_robustness,
             }
             sandbox_selected = any(sandbox_names.values())
             runtime_options = args.sandbox_python or args.sandbox_package_root or args.sandbox_runtime_root or args.sandbox_bwrap
