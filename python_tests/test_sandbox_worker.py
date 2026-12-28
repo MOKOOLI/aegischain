@@ -40,6 +40,7 @@ def test_worker_executes_only_its_allowlisted_adapter(tmp_path, monkeypatch, cap
     request = {
         "protocol_version": "1.0",
         "assessment_id": "worker-test",
+        "adapter_name": "model-robustness",
         "target_scope": [{"kind": "repository", "path": "datasets"}],
         "manifest": manifest,
     }
@@ -81,6 +82,52 @@ def test_worker_rejects_duplicate_json_keys(monkeypatch, capsys):
         "sys.stdin",
         _Input(b'{"protocol_version":"1.0","protocol_version":"1.0"}'),
     )
+    assert main() == 2
+    response = json.loads(capsys.readouterr().out)
+    assert response["status"] == "failed"
+
+
+
+def test_worker_executes_allowlisted_model_evaluation_adapter(tmp_path, monkeypatch, capsys):
+    from aegischain.adapter import AdapterContext
+
+    datasets = tmp_path / "datasets"
+    datasets.mkdir()
+    (datasets / "classifier.evaluation.csv").write_text(
+        "y_true,y_score\\n0,0.05\\n0,0.20\\n1,0.80\\n1,0.95\\n",
+        encoding="utf-8",
+    )
+    manifest = _manifest()
+    context = AdapterContext.from_manifest(manifest, tmp_path)
+    monkeypatch.setattr(
+        AdapterContext,
+        "from_manifest",
+        classmethod(lambda cls, payload, workspace: context),
+    )
+    request = {
+        "protocol_version": "1.0",
+        "assessment_id": "worker-test",
+        "adapter_name": "model-evaluation",
+        "target_scope": [{"kind": "repository", "path": "datasets"}],
+        "manifest": manifest,
+    }
+    monkeypatch.setattr("sys.stdin", _Input(json.dumps(request).encode()))
+    assert main() == 0
+    response = json.loads(capsys.readouterr().out)
+    assert response["status"] == "completed"
+    assert response["execution_metadata"]["evaluation_roc_auc"] == "1.000000"
+    assert response["evidence_artifacts"] == ["datasets/classifier.evaluation.csv"]
+
+
+def test_worker_rejects_non_allowlisted_adapter(tmp_path, monkeypatch, capsys):
+    request = {
+        "protocol_version": "1.0",
+        "assessment_id": "worker-test",
+        "adapter_name": "arbitrary-plugin",
+        "target_scope": [{"kind": "repository", "path": "datasets"}],
+        "manifest": _manifest(),
+    }
+    monkeypatch.setattr("sys.stdin", _Input(json.dumps(request).encode()))
     assert main() == 2
     response = json.loads(capsys.readouterr().out)
     assert response["status"] == "failed"
