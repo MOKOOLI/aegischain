@@ -122,3 +122,17 @@ def test_claims_reject_boolean_timestamp(tmp_path):
     value["claims"]["issued_at"] = True
     with pytest.raises(ApprovalError, match="integer Unix"):
         verify(value, tmp_path)
+
+
+def test_nonce_store_allows_exactly_one_concurrent_consumer(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    nonce_store = store(tmp_path)
+    nonce = "f" * 64
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(
+            lambda _: nonce_store.consume(nonce, 1_120, now=1_050),
+            range(8),
+        ))
+    assert results.count(True) == 1
+    assert results.count(False) == 7
