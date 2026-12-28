@@ -180,9 +180,14 @@ def _finding(
         element_type="graph_node" if node is not None else "edge_list",
         element_name=f"sha256:{node_hash}" if node_hash else None,
     ),)
+    base_fingerprint = stable_fingerprint("graph_intelligence", rule_id, title, locations)
+    fingerprint = (
+        hashlib.sha256(f"{base_fingerprint}:{node_hash}".encode("utf-8")).hexdigest()
+        if node_hash else base_fingerprint
+    )
     return Finding(
         schema_version="1.0",
-        fingerprint=stable_fingerprint("graph_intelligence", rule_id, title, locations),
+        fingerprint=fingerprint,
         analyzer="graph_intelligence",
         analyzer_version="0.1.0",
         rule_id=rule_id,
@@ -204,9 +209,10 @@ def analyze_graph(
     duplicate_count: int,
     self_loop_count: int,
     model_tracker: set[str] | None = None,
+    graph_metrics: tuple[dict[str, tuple[int, int, float]], int] | None = None,
 ) -> tuple[Finding, ...]:
     relative = path.resolve().relative_to(workspace_root.resolve()).as_posix()
-    features, components = _graph_features(edges)
+    features, components = graph_metrics if graph_metrics is not None else _graph_features(edges)
     findings: list[Finding] = []
 
     if duplicate_count:
@@ -234,7 +240,7 @@ def analyze_graph(
     if len(nodes) >= 8:
         degree_scores = _robust_feature_scores([math.log1p(value) for value in total_degrees])
         for index, score in enumerate(degree_scores):
-            if abs(score) >= 3.5:
+            if score >= 3.5:
                 node = nodes[index]
                 in_degree, out_degree, rank = features[node]
                 findings.append(_finding(
@@ -351,7 +357,8 @@ class GraphIntelligenceAdapter(SecurityAdapter):
                 edges_analyzed += len(edges)
                 components_analyzed += components
                 findings.extend(analyze_graph(
-                    path, context.workspace_root, edges, duplicates, self_loops, models
+                    path, context.workspace_root, edges, duplicates, self_loops, models,
+                    graph_metrics=(features, components),
                 ))
             except GraphInputError:
                 failures += 1
