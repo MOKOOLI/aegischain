@@ -36,6 +36,10 @@ No RPC provider, wallet, signing key, external scanning, or transaction submissi
 
 These are architectural directions, not implemented capabilities.
 
+## Finding schema and Slither adapter
+
+The initial Python package under \`src/aegischain/\` defines a versioned finding object, evidence locations, and deterministic fingerprints. \`slither_json\` imports Slither detector output as untrusted input, applies size and field bounds, and marks every imported result \`unverified\`. It does not execute contracts or independently validate a detector claim. Unit tests cover normalization, stable identity, malformed input, and the rule that a confirmed finding must include evidence.
+
 ## Finding lifecycle
 
 `collected -> normalized -> triaged -> reproduced -> confirmed | rejected -> remediated -> regression-verified`
