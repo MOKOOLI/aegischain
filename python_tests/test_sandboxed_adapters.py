@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from aegischain.sandbox_adapter import SandboxedJSONAdapter
-from aegischain.sandboxed_adapters import model_robustness_sandbox_adapter
+from aegischain.sandboxed_adapters import model_evaluation_sandbox_adapter, model_robustness_sandbox_adapter
 
 
 def test_model_robustness_factory_creates_explicit_sandbox_command(tmp_path):
@@ -63,3 +63,25 @@ def test_model_robustness_factory_requires_package_inside_runtime_root(tmp_path)
             runtime_roots=[runtime],
             package_root=external_package,
         )
+
+
+
+def test_model_evaluation_factory_creates_explicit_sandbox_command(tmp_path):
+    python = tmp_path / "python"
+    python.write_bytes(b"fixture")
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    package = runtime / "site-packages"
+    package.mkdir()
+
+    adapter = model_evaluation_sandbox_adapter(
+        python_executable=python,
+        runtime_roots=[runtime],
+        package_root=package,
+    )
+
+    assert isinstance(adapter, SandboxedJSONAdapter)
+    assert adapter.name == "model-evaluation"
+    assert adapter.domain == "data_science_ml"
+    assert "aegischain.sandbox_worker" in adapter.command[2]
+    assert adapter.runtime_roots == (runtime,)
