@@ -348,3 +348,41 @@ def test_cross_domain_correlation_rejects_ambiguous_adapters_and_unsafe_paths():
     )
 
     assert correlate_cross_domain_findings(executions, (ambiguous, unsafe, absolute)) == []
+
+
+
+def test_cross_domain_correlation_binds_only_full_commit_ids():
+    from dataclasses import replace
+
+    executions = (
+        AdapterExecution(
+            domain="web_api_appsec",
+            adapter_name="api-scanner",
+            adapter_version="1.0",
+            status=AdapterStatus.COMPLETED,
+        ),
+        AdapterExecution(
+            domain="cloud_container",
+            adapter_name="container-scanner",
+            adapter_version="1.0",
+            status=AdapterStatus.COMPLETED,
+        ),
+    )
+    commit = "a" * 40
+    findings = (
+        replace(sample_finding("api-scanner"), target_commit=commit),
+        replace(sample_finding("container-scanner"), target_commit=commit),
+    )
+    result = correlate_cross_domain_findings(executions, findings)
+    assert len(result) == 1
+    assert result[0]["source_commit"] == commit
+    assert result[0]["source_commit_binding"] == "bound"
+
+    malformed = (
+        replace(sample_finding("api-scanner"), target_commit="main"),
+        replace(sample_finding("container-scanner"), target_commit="main"),
+    )
+    unbound = correlate_cross_domain_findings(executions, malformed)
+    assert len(unbound) == 1
+    assert unbound[0]["source_commit"] is None
+    assert unbound[0]["source_commit_binding"] == "unbound"
