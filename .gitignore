@@ -1,0 +1,29 @@
+# Foundry
+out/
+cache/
+broadcast/
+lib/
+*.bin
+*.abi
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+secrets/
+private/
