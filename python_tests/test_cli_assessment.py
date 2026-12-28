@@ -131,6 +131,9 @@ def test_run_assessment_cli_includes_model_evaluation_metrics(tmp_path, monkeypa
     assert model["execution_metadata"]["evaluation_samples"] == "4"
     assert model["execution_metadata"]["evaluation_roc_auc"] == "1.000000"
     assert model["execution_metadata"]["evaluation_f1"] == "1.000000"
+    provenance = json.loads((output / "evidence-manifest.json").read_text(encoding="utf-8"))
+    assert provenance["artifacts"][0]["path"] == "datasets/classifier.evaluation.csv"
+    assert provenance["artifacts"][0]["status"] == "hashed"
 
 
 
@@ -247,3 +250,51 @@ def test_cli_rejects_partial_sandbox_configuration(tmp_path, monkeypatch, capsys
     ])
     assert cli.main() == 2
     assert "requires" in capsys.readouterr().err
+
+
+
+def test_cli_can_select_fail_closed_sandboxed_model_evaluation_adapter(tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+    from aegischain import cli
+    from aegischain.sandbox_adapter import SandboxedJSONAdapter
+
+    captured = {}
+    runtime = tmp_path / "python-runtime"
+    package_root = runtime / "site-packages"
+    package_root.mkdir(parents=True)
+    manifest = {
+        "schema_version": "1.0",
+        "assessment_id": "sandbox-evaluation-cli",
+        "authorization": {"authorized": True, "scope_description": "Owned local fixture"},
+        "targets": [{"kind": "repository", "path": "datasets"}],
+        "modules": {"data_science_ml": True},
+    }
+    monkeypatch.setattr(cli, "load_manifest", lambda path: manifest)
+
+    def fake_run(payload, workspace_root, adapters):
+        captured["adapters"] = adapters
+        return SimpleNamespace(
+            assessment_id="sandbox-evaluation-cli",
+            execution_status="partial",
+            coverage={"data_science_ml": "failed"},
+            findings=(),
+        )
+
+    monkeypatch.setattr(cli, "run_assessment", fake_run)
+    monkeypatch.setattr(cli, "write_assessment_result", lambda *args, **kwargs: {})
+    monkeypatch.setattr("sys.argv", [
+        "aegis", "run-assessment",
+        "--manifest", str(tmp_path / "manifest.json"),
+        "--workspace-root", str(tmp_path),
+        "--output-dir", str(tmp_path / "report"),
+        "--sandbox-model-evaluation",
+        "--sandbox-python", "/usr/bin/python3",
+        "--sandbox-package-root", str(package_root),
+        "--sandbox-runtime-root", "/usr",
+        "--sandbox-runtime-root", str(runtime),
+    ])
+
+    assert cli.main() == 0
+    capsys.readouterr()
+    selected = next(item for item in captured["adapters"] if item.name == "model-evaluation")
+    assert isinstance(selected, SandboxedJSONAdapter)
