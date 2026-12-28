@@ -5,6 +5,7 @@ import pytest
 from aegischain.adapter import AdapterResult, AdapterStatus, SecurityAdapter
 from aegischain.execution import AdapterExecution, AssessmentResult, run_assessment, write_assessment_result
 from aegischain.risk_correlation import correlate_cross_domain_findings
+from aegischain.report import render_markdown
 from aegischain.finding import EvidenceLocation, Finding, stable_fingerprint
 
 
@@ -306,6 +307,10 @@ def test_cross_domain_correlation_is_deterministic_and_does_not_escalate_finding
     assert item["finding_count"] == 2
     assert payload["summary"]["confirmed_count"] == 0
     assert payload["summary"]["verification"]["unverified"] == 2
+    markdown = render_markdown(payload)
+    assert "Cross-domain correlations" in markdown
+    assert "hypothesis (low confidence)" in markdown
+    assert "do not establish common cause" in markdown
 
     reversed_correlations = correlate_cross_domain_findings(
         tuple(reversed(executions)), tuple(reversed(findings))
