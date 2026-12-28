@@ -127,7 +127,7 @@ def audit_chain_snapshot(
         and item["hash"] != prior_by_height[item["number"]]["hash"]
     ]
     chain_id_changed = previous_chain_id is not None and previous_chain_id != chain_id
-    reorg_detected = bool(mismatches) and not chain_id_changed
+    reorg_detected = bool(mismatches) and not chain_id_changed and not broken_link and not has_gap
     reorg_start = min(mismatches) if reorg_detected else None
     prior_tip = prior[-1]["number"] if prior else None
     reorg_depth = (
