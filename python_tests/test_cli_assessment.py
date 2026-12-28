@@ -40,7 +40,7 @@ def test_run_assessment_cli_writes_unified_artifacts(tmp_path, monkeypatch, caps
     assert response["assessment_id"] == "cli-data-assessment"
     assert response["coverage"]["data_science_ml"] == "completed"
     assert set(response["outputs"]) == {
-        "assessment.json", "assessment.md", "assessment.sarif"
+        "assessment.json", "assessment.md", "assessment.sarif", "evidence-manifest.json"
     }
     assert all((output / name).is_file() for name in response["outputs"])
     report = json.loads((output / "assessment.json").read_text(encoding="utf-8"))
