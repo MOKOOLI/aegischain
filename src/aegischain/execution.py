@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass
 import hashlib
 import json
 from pathlib import Path
+import shutil
 from typing import Any, Iterable, Mapping
 
 from .adapter import AdapterContext, AdapterResult, AdapterStatus, SecurityAdapter
@@ -156,7 +157,7 @@ def _execution_attestation(
         sandbox_config = {
             "command": list(adapter.command),
             "runtime_roots": [str(item) for item in adapter.runtime_roots],
-            "bwrap_path": str(adapter.bwrap_path) if adapter.bwrap_path is not None else None,
+            "bwrap_path": str(adapter.bwrap_path) if adapter.bwrap_path is not None else (shutil.which("bwrap") or "unavailable"),
             "policy": asdict(adapter.policy),
         }
         config_digest = hashlib.sha256(
