@@ -186,7 +186,6 @@ contract EvmSecurityFixturesTest {
         assertEq(ledger.nonces(signer), 1, "successful authorization consumes one nonce");
     }
 
-
     function test_SecureSignatureIsBoundToChainId() public {
         address signer = vm.addr(OWNER_KEY);
         address recipient = address(0xCAFE);
