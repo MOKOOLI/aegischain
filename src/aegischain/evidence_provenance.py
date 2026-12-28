@@ -106,11 +106,15 @@ def build_evidence_manifest(
     return payload
 
 
-def verify_evidence_manifest(payload: Mapping[str, Any]) -> bool:
+def verify_evidence_manifest(
+    payload: Mapping[str, Any], workspace_root: str | Path | None = None
+) -> bool:
     """Verify entry ordering, per-entry links, chain root, and manifest digest.
 
-    This verifies internal consistency only. Callers must compare the returned
-    manifest digest or chain root with an independently trusted anchor.
+    When workspace_root is supplied, every hashed artifact is re-read through
+    no-follow descriptor traversal and its bytes are checked against the digest.
+    Internal consistency alone does not authenticate the manifest; callers must
+    also compare its root or digest with an independently trusted anchor.
     """
     if not isinstance(payload, Mapping):
         return False
@@ -161,8 +165,19 @@ def verify_evidence_manifest(payload: Mapping[str, Any]) -> bool:
         return False
     unsigned = {key: value for key, value in payload.items() if key != "manifest_digest"}
     try:
-        return payload.get("manifest_digest") == _digest(unsigned)
-    except (TypeError, ValueError):
+        if payload.get("manifest_digest") != _digest(unsigned):
+            return False
+        if workspace_root is not None:
+            for item in artifacts:
+                if item.get("status") != "hashed":
+                    return False
+                content = read_workspace_file(
+                    item["path"], workspace_root, max_bytes=DEFAULT_MAX_ARTIFACT_BYTES
+                )
+                if len(content) != item["size_bytes"] or sha256(content).hexdigest() != item["sha256"]:
+                    return False
+        return True
+    except (SecureIOError, OSError, TypeError, ValueError, RecursionError):
         return False
 
 
