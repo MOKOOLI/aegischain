@@ -19,7 +19,7 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 | Application and cloud security | API configuration, container posture, CI/CD and SBOM inventory | Local static checks; no DAST or cloud API scanning |
 | Cryptographic agility | Source-level algorithm inventory and post-quantum migration readiness | Local lexical inventory; no runtime cryptographic verification |
 | Data science and ML | Dataset profiling, drift, Isolation Forest, classifier evaluation, paired score robustness | Local profiling and model-evaluation adapters |
-| Graph intelligence | PageRank, connectivity, structural anomaly scoring, UTC temporal bursts | Local static and temporal edge-list adapters |
+| Graph intelligence | PageRank, connectivity, structural anomaly scoring, UTC temporal bursts | Local static and temporal edge-list adapters |\n| Cross-domain correlation | Shared-source hypotheses across security domains, commit-aware grouping | Deterministic, low-confidence correlation hints; no severity escalation |
 
 ## Engineering principles
 
@@ -90,7 +90,7 @@ aegis render-report --manifest examples/local-assessment.json --findings finding
 aegis verify-evidence --manifest build/aegis-report/evidence-manifest.json --workspace-root .
 ```
 
-AegisChain is designed around one coordinated assessment and one evidence-linked report across EVM/blockchain, AI/agents, AppSec/API, cloud/container, supply chain, cryptography, data science/ML, data governance, and operational resilience. See [Data Intelligence](docs/DATA_INTELLIGENCE.md), [Graph Intelligence](docs/GRAPH_INTELLIGENCE.md), [Model Evaluation](docs/MODEL_EVALUATION.md), [Model Card Template](docs/MODEL_CARD_TEMPLATE.md), and [Career Portfolio Guide](docs/CAREER_PORTFOLIO.md) for the analytics engines and portfolio walkthrough. See [the Unified Assessment Model](docs/UNIFIED_ASSESSMENT_MODEL.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [evidence provenance and linked integrity verification](docs/EVIDENCE_PROVENANCE.md), [sandboxed model robustness](docs/SANDBOXED_MODEL_ROBUSTNESS.md), [sandboxed model evaluation](docs/SANDBOXED_MODEL_EVALUATION.md), [AI/agent security](docs/AI_AGENT_SECURITY.md), and [security policy](SECURITY.md).
+AegisChain is designed around one coordinated assessment and one evidence-linked report across EVM/blockchain, AI/agents, AppSec/API, cloud/container, supply chain, cryptography, data science/ML, data governance, and operational resilience. See [Data Intelligence](docs/DATA_INTELLIGENCE.md), [Graph Intelligence](docs/GRAPH_INTELLIGENCE.md), [Model Evaluation](docs/MODEL_EVALUATION.md), [Model Card Template](docs/MODEL_CARD_TEMPLATE.md), and [Career Portfolio Guide](docs/CAREER_PORTFOLIO.md) for the analytics engines and portfolio walkthrough. See [the Unified Assessment Model](docs/UNIFIED_ASSESSMENT_MODEL.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [evidence provenance and linked integrity verification](docs/EVIDENCE_PROVENANCE.md), [cross-domain correlation](docs/CROSS_DOMAIN_CORRELATION.md), [sandboxed model robustness](docs/SANDBOXED_MODEL_ROBUSTNESS.md), [sandboxed model evaluation](docs/SANDBOXED_MODEL_EVALUATION.md), [AI/agent security](docs/AI_AGENT_SECURITY.md), and [security policy](SECURITY.md).
 
 ## Responsible use
 
