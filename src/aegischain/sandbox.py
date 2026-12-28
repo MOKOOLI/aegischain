@@ -146,6 +146,15 @@ def build_bubblewrap_argv(
         "--dev", "/dev",
         "--tmpfs", "/tmp",
     ]
+    # Prepare nested destination paths after the private /tmp is created.
+    # This is required for explicit runtime roots under /tmp (e.g. isolated CI
+    # package copies) and for interpreter prefixes outside /usr.
+    mount_dirs: set[Path] = set()
+    for root in mounts:
+        mount_dirs.add(root)
+        mount_dirs.update(parent for parent in root.parents if parent not in {Path("/"), Path("/tmp")})
+    for directory in sorted(mount_dirs, key=lambda item: (len(item.parts), str(item))):
+        argv.extend(["--dir", str(directory)])
     for root in mounts:
         argv.extend(["--ro-bind", str(root), str(root)])
     # Common FHS compatibility aliases for a mounted /usr runtime. These are
