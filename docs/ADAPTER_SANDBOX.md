@@ -50,5 +50,9 @@ test user-namespace availability and bubblewrap behavior on the target host;
 the new worker tests validate protocol behavior, but do not by themselves
 constitute a hostile-code escape assessment.
 
+Run `aegis sandbox-doctor` before a longer assessment to check whether the
+current host can create the namespace and enforce loopback-only networking and
+a read-only workspace. See [Sandbox Host Preflight](SANDBOX_PREFLIGHT.md).
+
 No automatic network access, public-target scanning, exploit execution, or
 wallet/transaction operation is introduced.
