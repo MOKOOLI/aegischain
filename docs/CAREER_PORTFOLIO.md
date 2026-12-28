@@ -16,7 +16,7 @@ It is an early-stage portfolio project, not a production security product, penet
 | Application Security Engineer | API configuration analysis, Docker/Kubernetes posture checks, CI/CD security rules |
 | AI / LLM Security Research Assistant | Agent authorization policy, tool approval boundaries, retrieval-security foundations |
 | Blockchain Security Research Assistant | Foundry fixtures for reentrancy, access control, proxies, signature replay, and event monitoring |
-| ML Security / Applied ML Engineer | Isolation Forest, robust MAD baseline, drift monitoring, deterministic evaluation fixtures |
+| ML Security / Applied ML Engineer | Isolation Forest, robust MAD baseline, drift monitoring, deterministic evaluation fixtures, precision/recall/F1, balanced accuracy, tie-aware ROC AUC and Brier score |
 | Graph Data / Blockchain Analytics Research Assistant | PageRank, degree analysis, weak components, structural anomaly detection, UTC temporal burst baselines, pseudonymized graph evidence |
 | Cryptographic Agility / PQC Analyst | Algorithm inventory, migration-readiness documentation, NIST PQC references |
 
