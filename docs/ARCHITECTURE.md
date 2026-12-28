@@ -111,3 +111,8 @@ the registry itself must be provisioned independently. There is no PKI,
 trusted timestamp, remote revocation service, or transparency log. The signing
 key is not reused for approval HMAC tokens. See [EVIDENCE_SIGNATURES.md](EVIDENCE_SIGNATURES.md)
 and [EVIDENCE_TRUST_REGISTRY.md](EVIDENCE_TRUST_REGISTRY.md).
+
+
+## Execution provenance and isolation reporting
+
+The orchestrator attaches parent-owned execution-boundary metadata to each attempted adapter. Reports distinguish trusted in-process execution, successfully established Bubblewrap execution, and a requested sandbox that failed closed. A deterministic invocation digest binds the assessment and normalized target scope to the adapter identity; Bubblewrap runs additionally record a digest of the declared runtime configuration. These hashes are reproducibility identifiers, not signatures or proof of binary integrity. Unselected or unsupported adapters are not represented as isolated executions.
