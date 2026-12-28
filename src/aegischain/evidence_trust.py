@@ -1,4 +1,4 @@
-""""Explicit trust policy for detached evidence-signing keys.
+"""Explicit trust policy for detached evidence-signing keys.
 
 A valid Ed25519 signature is not sufficient: the verifier must also consult an
 independently provisioned registry and reject unknown or revoked keys.
@@ -72,8 +72,10 @@ def load_trusted_key_registry(raw: bytes) -> dict[str, Any]:
             raise EvidenceTrustPolicyError("key fingerprint is invalid")
         if key_id in seen:
             raise EvidenceTrustPolicyError("duplicate key fingerprint")
-        if status not in {"active", "revoked"} or purpose != "evidence-signing":
-            raise EvidenceTrustPolicyError("key status or purpose is invalid")
+        if not isinstance(status, str) or status not in {"active", "revoked"}:
+            raise EvidenceTrustPolicyError("key status is invalid")
+        if purpose != "evidence-signing":
+            raise EvidenceTrustPolicyError("key purpose is invalid")
         seen.add(key_id)
         normalized.append({"key_id": key_id, "status": status, "purpose": purpose})
     return {"schema": _SCHEMA, "keys": normalized}
@@ -95,7 +97,7 @@ def verify_evidence_signature_with_registry(
         parsed = load_trusted_key_registry(
             json.dumps(registry, sort_keys=True, separators=(",", ":")).encode("utf-8")
         )
-    except (TypeError, ValueError, UnicodeError):
+    except (TypeError, ValueError, UnicodeError, RecursionError):
         return False
     key_id = public_key_fingerprint(public_key)
     matching = [entry for entry in parsed["keys"] if entry["key_id"] == key_id]
