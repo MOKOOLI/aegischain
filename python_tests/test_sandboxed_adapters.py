@@ -11,16 +11,20 @@ def test_model_robustness_factory_creates_explicit_sandbox_command(tmp_path):
     python.write_bytes(b"fixture")
     runtime = tmp_path / "runtime"
     runtime.mkdir()
+    package = runtime / "site-packages"
+    package.mkdir()
 
     adapter = model_robustness_sandbox_adapter(
         python_executable=python,
         runtime_roots=[runtime],
+        package_root=package,
     )
 
     assert isinstance(adapter, SandboxedJSONAdapter)
     assert adapter.name == "model-robustness"
     assert adapter.domain == "data_science_ml"
-    assert adapter.command == (str(python), "-m", "aegischain.sandbox_worker")
+    assert adapter.command[:2] == (str(python), "-c")
+    assert "aegischain.sandbox_worker" in adapter.command[2]
     assert adapter.runtime_roots == (runtime,)
 
 
@@ -31,6 +35,7 @@ def test_model_robustness_factory_requires_absolute_python(tmp_path):
         model_robustness_sandbox_adapter(
             python_executable="python3",
             runtime_roots=[runtime],
+            package_root=runtime,
         )
 
 
@@ -41,4 +46,20 @@ def test_model_robustness_factory_requires_explicit_runtime_roots(tmp_path):
         model_robustness_sandbox_adapter(
             python_executable=python,
             runtime_roots=[],
+            package_root=tmp_path,
+        )
+
+
+def test_model_robustness_factory_requires_package_inside_runtime_root(tmp_path):
+    python = tmp_path / "python"
+    python.write_bytes(b"fixture")
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    external_package = tmp_path / "package"
+    external_package.mkdir()
+    with pytest.raises(ValueError, match="contained"):
+        model_robustness_sandbox_adapter(
+            python_executable=python,
+            runtime_roots=[runtime],
+            package_root=external_package,
         )
