@@ -29,7 +29,7 @@ jobs:
           from pathlib import Path
           import re
           failures = []
-          pattern = re.compile(r"^\\s*(?:-\\s*)?uses:\\s*([^\\s#]+)", re.I)
+          pattern = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s#]+)", re.I)
           for path in sorted(Path(".github/workflows").rglob("*")):
               if not path.is_file() or path.suffix.lower() not in {".yml", ".yaml"}:
                   continue
@@ -43,7 +43,7 @@ jobs:
                   if "@" not in reference or not re.fullmatch(r"[0-9a-fA-F]{40}", reference.rsplit("@", 1)[1]):
                       failures.append(f"{path}:{number}: {reference}")
           if failures:
-              raise SystemExit("Actions must be pinned to full commit SHAs:\\n" + "\\n".join(failures))
+              raise SystemExit("Actions must be pinned to full commit SHAs:\n" + "\n".join(failures))
           print("All external GitHub Actions are pinned to full commit SHAs.")
           PY
       - name: Reject accidentally committed secret-like files
