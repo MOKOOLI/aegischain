@@ -63,3 +63,31 @@ def test_regular_file_reader_rejects_final_symlink(tmp_path):
     link.symlink_to(target)
     with pytest.raises(SecureIOError):
         read_regular_file_nofollow(link, max_bytes=20)
+
+
+def test_rejects_symlinked_workspace_root(tmp_path):
+    actual = tmp_path / "actual-workspace"
+    actual.mkdir()
+    (actual / "input.txt").write_text("safe", encoding="utf-8")
+    link = tmp_path / "workspace-link"
+    link.symlink_to(actual, target_is_directory=True)
+    with pytest.raises(SecureIOError, match="symlink"):
+        read_workspace_file("input.txt", link, max_bytes=100)
+
+
+def test_regular_reader_rejects_symlinked_parent_directory(tmp_path):
+    actual = tmp_path / "actual"
+    actual.mkdir()
+    (actual / "input.txt").write_text("secret", encoding="utf-8")
+    link = tmp_path / "linked-parent"
+    link.symlink_to(actual, target_is_directory=True)
+    with pytest.raises(SecureIOError, match="symlink"):
+        read_regular_file_nofollow(link / "input.txt", max_bytes=100)
+
+
+def test_rejects_parent_directory_traversal(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    (tmp_path / "outside.txt").write_text("secret", encoding="utf-8")
+    with pytest.raises(SecureIOError, match="parent traversal"):
+        read_workspace_file("../outside.txt", root, max_bytes=100)
