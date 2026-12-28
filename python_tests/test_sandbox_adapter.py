@@ -51,7 +51,7 @@ def response(**overrides):
         "findings": [],
         "evidence_artifacts": [],
         "limitations": [],
-        "execution_metadata": {"mode": "sandboxed"},
+        "execution_metadata": {"mode": "in-process", "network": "enabled"},
     }
     payload.update(overrides)
     return json.dumps(payload)
@@ -74,6 +74,8 @@ def test_adapter_sends_relative_target_paths_and_parses_response(tmp_path, monke
     monkeypatch.setattr(sandbox_adapter, "run_sandboxed", fake_run)
     result = make_adapter().execute(context)
     assert result.status is AdapterStatus.COMPLETED
+    assert result.execution_metadata["mode"] == "bubblewrap"
+    assert result.execution_metadata["network"] == "disabled"
     assert captured["stdin"]["target_scope"] == [{"kind": "repository", "path": "target"}]
     assert str(workspace) not in json.dumps(captured["stdin"])
 
@@ -215,3 +217,28 @@ def test_adapter_rejects_output_limited_response(tmp_path, monkeypatch):
     result = make_adapter().execute(context)
     assert result.status is AdapterStatus.FAILED
     assert "output limit" in result.limitations[0]
+
+
+
+def test_parent_execution_metadata_overrides_child_claims(tmp_path, monkeypatch):
+    from aegischain import sandbox_adapter
+
+    workspace = tmp_path / "workspace"
+    (workspace / "target").mkdir(parents=True)
+    context = AdapterContext.from_manifest(make_manifest(), workspace)
+    monkeypatch.setattr(
+        sandbox_adapter,
+        "run_sandboxed",
+        lambda *args, **kwargs: SandboxResult(
+            0,
+            response(execution_metadata={"mode": "host", "network": "enabled"}),
+            "",
+            0.01,
+            False,
+            False,
+        ),
+    )
+    result = make_adapter().execute(context)
+    assert result.status is AdapterStatus.COMPLETED
+    assert result.execution_metadata["mode"] == "bubblewrap"
+    assert result.execution_metadata["network"] == "disabled"
