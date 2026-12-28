@@ -182,7 +182,7 @@ def _read_bounded(stream, limit: int) -> tuple[str, bool]:
     size = stream.tell()
     stream.seek(0)
     data = stream.read(limit)
-    return data.decode("utf-8", errors="replace"), size >= limit
+    return data.decode("utf-8", errors="strict"), size >= limit
 
 
 def run_sandboxed(
