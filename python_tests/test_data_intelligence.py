@@ -123,3 +123,21 @@ def test_all_model_findings_remain_unverified(tmp_path):
     context = AdapterContext.from_manifest(manifest(), tmp_path)
     result = DataIntelligenceAdapter().execute(context)
     assert all(item.verification == "unverified" for item in result.findings)
+
+
+def test_workspace_csv_reader_rejects_symlinked_parent(tmp_path):
+    from aegischain.data_intelligence import DatasetInputError, _read_csv
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    actual = workspace / "actual"
+    actual.mkdir()
+    (actual / "fixture.csv").write_text("metric\n1\n", encoding="utf-8")
+    (workspace / "alias").symlink_to(actual, target_is_directory=True)
+
+    try:
+        _read_csv(workspace / "alias" / "fixture.csv", workspace_root=workspace)
+    except DatasetInputError:
+        pass
+    else:
+        raise AssertionError("descriptor-safe CSV reader followed a symlinked parent")
