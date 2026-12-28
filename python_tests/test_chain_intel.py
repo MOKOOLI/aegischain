@@ -1,10 +1,13 @@
 import pytest
 
 from aegischain.chain_intel import (
+    BlockBatch,
     BlockHeader,
     ChainEvent,
     ChainIntelMonitor,
+    ChainWatchConfig,
     derive_risk_signals,
+    ingest_range,
 )
 
 
@@ -202,3 +205,96 @@ def test_signal_identity_is_deterministic_for_same_event():
     first = derive_risk_signals(event(block))[0]
     second = derive_risk_signals(event(block))[0]
     assert first.signal_id == second.signal_id
+
+
+
+def watch_config(*, contracts=None, finality_depth=2):
+    return ChainWatchConfig(
+        chain_id=1,
+        chain_name="local-test-chain",
+        contract_addresses=(address(),) if contracts is None else contracts,
+        rpc_endpoint_env_var="AEGISCHAIN_TEST_RPC_URL",
+        finality_depth=finality_depth,
+    )
+
+
+def test_configured_ingestion_enforces_chain_and_contract_allowlist():
+    config = watch_config()
+    monitor = ChainIntelMonitor(finality_depth=2)
+    block = header(1, 0x10, 0x00)
+    result = monitor.ingest_configured_block(
+        config, block, [event(block)], now=block.timestamp + 1
+    )
+    assert result.accepted_events == 1
+
+    wrong_chain = header(2, 0x11, 0x10, chain_id=2)
+    with pytest.raises(ValueError, match="configured chain"):
+        monitor.ingest_configured_block(
+            config, wrong_chain, [], now=wrong_chain.timestamp + 1
+        )
+
+    outside = ChainEvent(
+        chain_id=block.chain_id,
+        block_number=2,
+        block_hash=hx(0x11),
+        transaction_hash=hx(0xA2),
+        transaction_index=0,
+        log_index=0,
+        contract_address=address("33"),
+        topics=(hx(0xDD),),
+        data="0x",
+        event_name="Upgraded",
+        decoder_version="fixture/1",
+    )
+    with pytest.raises(PermissionError, match="outside the configured watchlist"):
+        monitor.ingest_configured_block(
+            config, header(2, 0x11, 0x10), [outside], now=1_700_000_003
+        )
+
+
+def test_watch_config_rejects_embedded_endpoint_and_duplicate_contracts():
+    with pytest.raises(ValueError, match="environment variable name"):
+        ChainWatchConfig(
+            chain_id=1,
+            chain_name="test",
+            contract_addresses=(address(),),
+            rpc_endpoint_env_var="https://user:password@example.invalid",
+        )
+    with pytest.raises(ValueError, match="must be unique"):
+        watch_config(contracts=(address(), address("11")))
+
+
+def test_ingest_range_uses_only_bounded_read_interface():
+    first = header(1, 0x10, 0x00)
+    second = header(2, 0x11, 0x10)
+    class FixtureSource:
+        def __init__(self):
+            self.calls = []
+
+        def get_block(self, number):
+            self.calls.append(number)
+            block = {1: first, 2: second}[number]
+            return BlockBatch(block, (event(block),) if number == 1 else ())
+
+    source = FixtureSource()
+    monitor = ChainIntelMonitor(finality_depth=2)
+    results = ingest_range(
+        source, watch_config(), monitor, 1, 2,
+        now=first.timestamp + 1, max_blocks=2,
+    )
+
+    assert source.calls == [1, 2]
+    assert len(results) == 2
+    assert len(monitor.canonical_events) == 1
+
+
+def test_ingest_range_rejects_unbounded_request_before_provider_call():
+    class NeverCalledSource:
+        def get_block(self, number):
+            raise AssertionError("provider must not be called for oversized range")
+
+    with pytest.raises(ValueError, match="exceeds configured bound"):
+        ingest_range(
+            NeverCalledSource(), watch_config(), ChainIntelMonitor(finality_depth=2),
+            1, 101, now=1_700_000_000, max_blocks=100,
+        )
