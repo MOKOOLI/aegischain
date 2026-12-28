@@ -18,6 +18,7 @@ import statistics
 from .adapter import AdapterContext, AdapterResult, AdapterStatus, SecurityAdapter
 from .data_intelligence import MAX_DATASET_BYTES, MAX_FINDINGS_PER_DATASET
 from .finding import EvidenceLocation, Finding, stable_fingerprint
+from .secure_io import SecureIOError, read_workspace_file
 
 MAX_GRAPH_FILES = 20
 MAX_GRAPH_EDGES = 25_000
@@ -35,17 +36,22 @@ def _node_fingerprint(node: str) -> str:
     return hashlib.sha256(node.encode("utf-8")).hexdigest()[:16]
 
 
-def _read_edge_list(path: Path) -> tuple[list[tuple[str, str, int]], int, int]:
-    if path.is_symlink() or not path.is_file():
+def _read_edge_list(
+    path: Path, *, workspace_root: Path | None = None
+) -> tuple[list[tuple[str, str, int]], int, int]:
+    if workspace_root is None and (path.is_symlink() or not path.is_file()):
         raise GraphInputError("edge list is not a regular file")
     try:
-        if path.stat().st_size > MAX_DATASET_BYTES:
-            raise GraphInputError("edge list exceeds byte limit")
-        raw = path.read_bytes()
-        if len(raw) > MAX_DATASET_BYTES:
-            raise GraphInputError("edge list exceeds byte limit")
+        if workspace_root is None:
+            if path.stat().st_size > MAX_DATASET_BYTES:
+                raise GraphInputError("edge list exceeds byte limit")
+            raw = path.read_bytes()
+            if len(raw) > MAX_DATASET_BYTES:
+                raise GraphInputError("edge list exceeds byte limit")
+        else:
+            raw = read_workspace_file(path, workspace_root, max_bytes=MAX_DATASET_BYTES)
         text = raw.decode("utf-8-sig")
-    except (OSError, UnicodeError):
+    except (OSError, UnicodeError, SecureIOError):
         raise GraphInputError("edge list cannot be read as bounded UTF-8") from None
 
     edges: list[tuple[str, str, int]] = []
@@ -321,7 +327,7 @@ def analyze_graph(
 
 def _temporal_burst_findings(
     path: Path,
-    workspace_root: Path,
+    workspace_root: Path | None = None,
 ) -> tuple[Finding, ...]:
     """Detect unusually active nodes in the latest UTC hour vs three prior hours.
 
@@ -329,15 +335,18 @@ def _temporal_burst_findings(
     explicit ISO-8601 timestamp column with timezone information and at least
     three prior hourly buckets. It does not infer malicious intent.
     """
-    relative = path.resolve().relative_to(workspace_root.resolve()).as_posix()
+    relative = path.resolve().relative_to(workspace_root.resolve()).as_posix() if workspace_root is not None else path.name
     try:
-        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_DATASET_BYTES:
-            raise GraphInputError("temporal edge list is not a bounded regular file")
-        raw = path.read_bytes()
-        if len(raw) > MAX_DATASET_BYTES:
-            raise GraphInputError("temporal edge list exceeds byte limit")
+        if workspace_root is None:
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_DATASET_BYTES:
+                raise GraphInputError("temporal edge list is not a bounded regular file")
+            raw = path.read_bytes()
+            if len(raw) > MAX_DATASET_BYTES:
+                raise GraphInputError("temporal edge list exceeds byte limit")
+        else:
+            raw = read_workspace_file(path, workspace_root, max_bytes=MAX_DATASET_BYTES)
         content = raw.decode("utf-8-sig")
-    except (OSError, UnicodeError):
+    except (OSError, UnicodeError, SecureIOError):
         raise GraphInputError("temporal edge list cannot be read") from None
 
     try:
@@ -442,7 +451,7 @@ class GraphIntelligenceAdapter(SecurityAdapter):
         models: set[str] = set()
         for path in sorted(candidates)[:MAX_GRAPH_FILES]:
             try:
-                edges, duplicates, self_loops = _read_edge_list(path)
+                edges, duplicates, self_loops = _read_edge_list(path, workspace_root=context.workspace_root)
                 features, components = _graph_features(edges)
                 nodes_analyzed += len(features)
                 edges_analyzed += len(edges)
