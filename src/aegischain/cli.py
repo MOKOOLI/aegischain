@@ -60,6 +60,8 @@ def main() -> int:
     verify_trusted.add_argument("--signature", required=True, help="detached signature JSON")
     verify_trusted.add_argument("--public-key", required=True, help="PEM Ed25519 public key")
     verify_trusted.add_argument("--trusted-keys", required=True, help="trusted registry provisioned through an independent trusted channel")
+    verify_trusted.add_argument("--minimum-registry-version", type=int, required=True, help="minimum registry version retained independently to prevent rollback")
+    verify_trusted.add_argument("--expected-registry-digest", help="optional pinned lowercase SHA-256 digest of the normalized trusted registry")
     verify_trusted.add_argument("--workspace-root", help="optional root used to rehash evidence artifacts")
     verify = commands.add_parser("verify-evidence", help="verify the linked integrity chain in an evidence manifest")
     verify.add_argument("--manifest", required=True, help="path to evidence-manifest.json")
@@ -228,7 +230,7 @@ def main() -> int:
             registry_raw = read_regular_file_nofollow(args.trusted_keys, max_bytes=65_536)
             public_key = load_ed25519_public_key(public_pem)
             registry = load_trusted_key_registry(registry_raw)
-            verified = verify_evidence_signature_with_registry(manifest, envelope, public_key, registry)
+            verified = verify_evidence_signature_with_registry(\n                manifest, envelope, public_key, registry,\n                minimum_registry_version=args.minimum_registry_version,\n                expected_registry_digest=args.expected_registry_digest,\n            )
             if verified and args.workspace_root is not None:
                 verified = verify_evidence_manifest(manifest, workspace_root=args.workspace_root)
         except ImportError:
