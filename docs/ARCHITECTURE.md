@@ -99,3 +99,13 @@ responses and keeps all child findings unverified. Any unselected specialist
 continues to execute in-process as trusted code; the full orchestrator is not
 sandboxed. See [ADAPTER_SANDBOX.md](ADAPTER_SANDBOX.md) and
 [SANDBOXED_DATA_GRAPH_INTELLIGENCE.md](SANDBOXED_DATA_GRAPH_INTELLIGENCE.md).
+
+
+## Evidence authenticity
+
+Evidence manifests use a deterministic SHA-256 linked chain for artifact
+integrity. An optional Ed25519 detached signature authenticates the manifest
+digest to a caller-trusted public key. Key identity must be established
+independently; there is no PKI, timestamp, revocation, or transparency service.
+The signing key is not reused for approval HMAC tokens. See
+[EVIDENCE_SIGNATURES.md](EVIDENCE_SIGNATURES.md).
