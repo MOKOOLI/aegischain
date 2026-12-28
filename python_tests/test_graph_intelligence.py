@@ -179,3 +179,34 @@ def test_temporal_analysis_enforces_node_cardinality_limit(tmp_path, monkeypatch
     monkeypatch.setattr(graph_module, "MAX_GRAPH_NODES", 3)
     with pytest.raises(GraphInputError, match="node limit"):
         graph_module._temporal_burst_findings(path, tmp_path)
+
+
+
+def test_adapter_integrates_temporal_burst_findings(tmp_path):
+    path = tmp_path / "activity.edges.csv"
+    rows = ["source,target,timestamp"]
+    for hour in (10, 11, 12):
+        rows.append(f"hub,baseline-{hour},2026-12-28T{hour:02d}:10:00+00:00")
+    for index in range(8):
+        rows.append(f"hub,recent-{index},2026-12-28T13:15:00+00:00")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+    context = AdapterContext.from_manifest(graph_manifest(), tmp_path)
+    result = GraphIntelligenceAdapter().execute(context)
+
+    assert result.status is AdapterStatus.COMPLETED
+    assert any(item.rule_id == "GRAPH-TEMPORAL-ACTIVITY-BURST" for item in result.findings)
+    assert result.execution_metadata["temporal_analysis"] == "utc_hourly_robust_baseline"
+
+
+def test_adapter_marks_partial_when_temporal_timestamps_are_invalid(tmp_path):
+    path = tmp_path / "bad-temporal.edges.csv"
+    path.write_text(
+        "source,target,timestamp\nhub,peer,not-a-time\n",
+        encoding="utf-8",
+    )
+    context = AdapterContext.from_manifest(graph_manifest(), tmp_path)
+    result = GraphIntelligenceAdapter().execute(context)
+
+    assert result.status is AdapterStatus.PARTIAL
+    assert any("malformed" in item for item in result.limitations)
