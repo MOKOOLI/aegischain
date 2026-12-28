@@ -16,7 +16,9 @@ SCOPE = "assessment:demo-01"
 
 
 def store(tmp_path):
-    return SQLiteNonceStore(tmp_path / "state" / "approvals.sqlite3")
+    directory = tmp_path / "state"
+    directory.mkdir(exist_ok=True)
+    return SQLiteNonceStore(directory / "approvals.sqlite3")
 
 
 def token(**overrides):
