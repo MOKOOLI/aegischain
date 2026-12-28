@@ -82,4 +82,15 @@ contract OracleValidationTest {
         vm.expectRevert();
         consumer.readPrice();
     }
+    function test_SecureConsumerRejectsFutureTimestamp() public {
+        vm.warp(10_000);
+        MockPriceFeed feed = new MockPriceFeed();
+        feed.setRoundData(7, 2_000e8, 10_001, 7);
+
+        ValidatedPriceConsumer consumer =
+            new ValidatedPriceConsumer(IValidatedPriceFeed(address(feed)), 300);
+        vm.expectRevert();
+        consumer.readPrice();
+    }
+
 }
