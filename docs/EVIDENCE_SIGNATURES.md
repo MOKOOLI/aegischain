@@ -81,3 +81,53 @@ failed or the optional dependency is unavailable.
 
 Never commit private keys, seed phrases, or signing credentials. The signing
 key is distinct from approval HMAC keys and must not be reused for approvals.
+
+
+## Trusted signer registry
+
+Signature verification against a supplied public key proves only that the
+matching private key signed the manifest. For workflows that need an explicit
+trust decision, AegisChain also supports a caller-provisioned trusted-key
+registry. The registry is a small, bounded JSON document with an exact schema:
+
+```json
+{
+  "schema": "aegischain-trusted-evidence-keys-v1",
+  "keys": [
+    {
+      "key_id": "<64-character lowercase SHA-256 public-key fingerprint>",
+      "status": "active",
+      "purpose": "evidence-signing"
+    }
+  ]
+}
+```
+
+Obtain the fingerprint from the public key using
+`public_key_fingerprint` in `aegischain.evidence_trust`. Provision the
+registry through a separate trusted administrative channel; do not accept a
+registry delivered alongside an untrusted report as proof of trust.
+
+Verify using:
+
+```bash
+aegis verify-evidence-trusted \\
+  --manifest build/report/evidence-manifest.json \\
+  --signature build/report/evidence-signature.json \\
+  --public-key /trusted/keys/evidence-signing-public.pem \\
+  --trusted-keys /trusted/policy/evidence-keys.json \\
+  --workspace-root .
+```
+
+Only an exact fingerprint with purpose `evidence-signing` and status
+`active` is accepted. Unknown keys, revoked keys, duplicate entries, duplicate
+JSON fields, malformed schemas, and oversized registries fail closed. The
+registry is limited to 64 KiB and 256 keys.
+
+Key rotation is performed by adding the replacement public-key fingerprint to
+the trusted registry and distributing the updated registry through the
+independent trust channel. Revocation is performed by changing the old key's
+status to `revoked`; verifiers must receive the updated registry before that
+revocation can take effect. This is a local policy mechanism, not a PKI,
+transparency service, trusted timestamp, or automatic revocation feed. It
+does not establish the real-world identity of a key owner.
