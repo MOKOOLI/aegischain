@@ -52,7 +52,7 @@ Status labels describe implementation state, not ambition.
 ## Milestone 7 — Graph intelligence
 - [x] Bounded local directed edge-list ingestion.
 - [x] PageRank and weakly connected components.
-- [x] Robust degree outlier and optional Isolation Forest signals.
+- [x] Robust degree outlier and optional Isolation Forest signals.\n- [x] UTC hourly temporal burst baseline for timestamped edge lists.
 - [x] Pseudonymized node identifiers in findings.
 - [ ] Temporal graphs, community detection, and graph neural network research.
 - [ ] Cross-domain joins for chain, dependency, service, and agent graphs.
