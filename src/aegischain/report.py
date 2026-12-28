@@ -124,11 +124,20 @@ def build_report(manifest: dict[str, Any], findings: list[Finding]) -> dict[str,
     }
 
 
+def _escape_markdown(value: str) -> str:
+    """Escape untrusted analyzer/manifest text before placing it in Markdown."""
+    escaped = value.replace("\\\\", "\\\\\\\\")
+    for character in ("&", "<", ">", chr(96), "*", "_", "{", "}", "[", "]", "(", ")", "#", "+", "-", ".", "!", "|"):
+        escaped = escaped.replace(character, "\\\\" + character)
+    return escaped
+
+
 def render_markdown(report: dict[str, Any]) -> str:
-    """Render a concise deterministic human-readable report."""
+    """Render a concise deterministic report with untrusted text escaped."""
+
     summary = report["summary"]
     lines = [
-        f"# AegisChain Assessment: {report['assessment_id']}",
+        f"# AegisChain Assessment: {_escape_markdown(report['assessment_id'])}",
         "",
         f"- Execution status: `{report['execution_status']}`",
         "- Authorization: explicitly declared in manifest",
@@ -148,22 +157,22 @@ def render_markdown(report: dict[str, Any]) -> str:
         lines.append("No normalized findings were supplied. This is not evidence that the target is secure.")
     for item in report["findings"]:
         lines.extend([
-            f"### [{item['severity'].upper()}] {item['title']}",
+            f"### [{_escape_markdown(item['severity'].upper())}] {_escape_markdown(item['title'])}",
             "",
             f"- Rule: `{item['rule_id']}`",
             f"- Verification: `{item['verification']}`",
             f"- Confidence: `{item['confidence']}`",
             f"- Fingerprint: `{item['fingerprint']}`",
             "",
-            item["description"],
+            _escape_markdown(item["description"]),
             "",
         ])
         if item.get("evidence"):
             lines.append("Evidence:")
-            lines.extend(f"- {entry}" for entry in item["evidence"])
+            lines.extend(f"- {_escape_markdown(entry)}" for entry in item["evidence"])
             lines.append("")
         if item.get("remediation"):
-            lines.extend(["Remediation:", "", item["remediation"], ""])
+            lines.extend(["Remediation:", "", _escape_markdown(item["remediation"]), ""])
     lines.extend([
         "## Interpretation",
         "",
