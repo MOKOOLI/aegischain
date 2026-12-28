@@ -14,11 +14,11 @@ The child receives one UTF-8 JSON object on stdin:
 - the validated manifest.
 
 No host absolute target paths are sent. The workspace is mounted read-only at
-`/workspace`. Request size is bounded by the sandbox policy.
+`/workspace`. Request size is bounded by the sandbox policy and delivered through a private temporary file descriptor.
 
 ## Response
 
-The child must return one JSON object on stdout with exactly:
+The child must return one bounded UTF-8 JSON object on stdout with exactly:
 - `protocol_version`;
 - `status`;
 - `findings`;
@@ -27,7 +27,7 @@ The child must return one JSON object on stdout with exactly:
 - `execution_metadata`.
 
 Duplicate JSON keys, malformed schemas, excessive item counts, oversized
-output, invalid normalized findings, or identity mismatch cause a failed
+output, invalid UTF-8, invalid normalized findings, or identity mismatch cause a failed
 adapter result. Stderr and raw exception details are not copied into reports.
 
 Subprocess findings must identify the configured adapter and version and must
