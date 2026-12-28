@@ -163,3 +163,19 @@ def test_temporal_analysis_rejects_malformed_timestamps(tmp_path):
     path.write_text("source,target,timestamp\na,b,not-a-time\n", encoding="utf-8")
     with pytest.raises(GraphInputError, match="invalid ISO-8601"):
         _temporal_burst_findings(path, tmp_path)
+
+
+
+def test_temporal_analysis_enforces_node_cardinality_limit(tmp_path, monkeypatch):
+    import aegischain.graph_intelligence as graph_module
+
+    path = tmp_path / "too-many-nodes.edges.csv"
+    path.write_text(
+        "source,target,timestamp\n"
+        "node-a,node-b,2026-12-28T13:15:00+00:00\n"
+        "node-c,node-d,2026-12-28T13:15:00+00:00\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(graph_module, "MAX_GRAPH_NODES", 3)
+    with pytest.raises(GraphInputError, match="node limit"):
+        graph_module._temporal_burst_findings(path, tmp_path)
