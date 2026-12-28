@@ -36,7 +36,7 @@ No RPC provider, wallet, signing key, external scanning, or transaction submissi
 - `services/api`: optional FastAPI interface.
 - `apps/console`: optional web console.
 
-These are architectural directions unless a corresponding implementation, tests, and CI evidence are linked. The first local CSV data-intelligence adapter is implemented in `src/aegischain/data_intelligence.py`.
+These are architectural directions unless a corresponding implementation, tests, and CI evidence are linked. The first local CSV data-intelligence and directed graph-intelligence adapters are implemented in `src/aegischain/data_intelligence.py` and `src/aegischain/graph_intelligence.py`.
 
 ## Finding schema and Slither adapter
 
