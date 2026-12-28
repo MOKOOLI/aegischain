@@ -8,7 +8,7 @@ This matrix separates implemented primitives from controls that are not yet inte
 | Duplicate-key / oversized manifest rejection | Strict JSON parser and size bound | Manifest tests | Integrated | Parser implementation/runtime risks |
 | Manifest symlink protection | Descriptor no-follow reader | Secure I/O tests | Integrated for manifest | Other readers still require migration |
 | Workspace path traversal | Descriptor-relative no-follow reader | Symlink and escape tests | Primitive available | Not all adapters use it |
-| Adapter process isolation | Bubblewrap namespace runner | Command construction, fail-closed, timeout tests | Not wired into all adapters | Live hostile-code isolation not yet tested |
+| Adapter process isolation | Bubblewrap runner plus `SandboxedJSONAdapter` JSON bridge | Namespace, protocol, timeout, output, and fail-closed tests | Available to migrated/new adapters; legacy adapters remain in-process | Live hostile-code isolation not yet tested |
 | Network denial in sandbox | `--unshare-all` plus `--unshare-net` | Arg-construction tests | Runner primitive | Depends on Linux kernel/user namespace behavior |
 | CPU/memory/output limits | POSIX rlimits and wall timeout | Policy and mocked timeout tests | Runner primitive | Host contention and kernel accounting |
 | Environment minimization | Clear environment and fixed allowlist | Runner tests | Runner primitive | Runtime mounts can still expose secrets if misconfigured |
