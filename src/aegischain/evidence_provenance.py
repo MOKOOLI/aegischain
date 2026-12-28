@@ -1,7 +1,9 @@
-"""Deterministic, content-addressed provenance for local assessment evidence.
+"""Deterministic, content-addressed and tamper-evident provenance for local evidence.
 
-Only hashes and bounded metadata are emitted; evidence bytes are never copied
-into the manifest. Reads use descriptor-relative O_NOFOLLOW traversal.
+Only hashes and bounded metadata are emitted; evidence bytes are never copied.
+The linked hash chain detects accidental or malicious edits to the manifest,
+but authenticity requires anchoring the final digest in an independently
+controlled system.
 """
 from __future__ import annotations
 
@@ -9,13 +11,35 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
-from typing import Iterable
+from typing import Iterable, Mapping, Any
 
 from .secure_io import SecureIOError, read_workspace_file
 
 MAX_EVIDENCE_ITEMS = 100
 DEFAULT_MAX_ARTIFACT_BYTES = 20 * 1024 * 1024
 _COMMIT_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+_ZERO_HASH = "0" * 64
+_ENTRY_CHAIN = "sha256-linked-list-v1"
+
+
+def _canonical_bytes(payload: Mapping[str, Any]) -> bytes:
+    return json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
+
+
+def _digest(payload: Mapping[str, Any]) -> str:
+    return sha256(_canonical_bytes(payload)).hexdigest()
+
+
+def _chain_entries(entries: list[dict[str, object]]) -> tuple[list[dict[str, object]], str]:
+    chained: list[dict[str, object]] = []
+    previous = _ZERO_HASH
+    for entry in entries:
+        entry_hash = _digest({"previous_entry_hash": previous, "entry": entry})
+        chained.append({**entry, "previous_entry_hash": previous, "entry_hash": entry_hash})
+        previous = entry_hash
+    return chained, previous
 
 
 def build_evidence_manifest(
@@ -26,11 +50,7 @@ def build_evidence_manifest(
     source_commit: str | None = None,
     max_artifact_bytes: int = DEFAULT_MAX_ARTIFACT_BYTES,
 ) -> dict[str, object]:
-    """Build a stable manifest for workspace-relative evidence references.
-
-    Missing, unsafe, oversized, or non-regular artifacts are recorded as
-    unavailable. They are never silently omitted or followed through symlinks.
-    """
+    """Build a stable, linked manifest for workspace-relative evidence references."""
     if not isinstance(assessment_id, str) or not assessment_id.strip():
         raise ValueError("assessment_id must be a non-empty string")
     if source_commit is not None and (
@@ -55,9 +75,7 @@ def build_evidence_manifest(
             entries.append({"path": ref[:512], "status": "unavailable", "reason": "unsafe_reference"})
             continue
         try:
-            content = read_workspace_file(
-                ref, workspace_root, max_bytes=max_artifact_bytes
-            )
+            content = read_workspace_file(ref, workspace_root, max_bytes=max_artifact_bytes)
         except (SecureIOError, OSError, ValueError):
             entries.append({"path": ref, "status": "unavailable", "reason": "unreadable_or_out_of_policy"})
             continue
@@ -68,18 +86,84 @@ def build_evidence_manifest(
             "size_bytes": len(content),
         })
 
-    return {
-        "schema_version": "1.0",
+    chained, chain_root = _chain_entries(entries)
+    payload: dict[str, object] = {
+        "schema_version": "1.1",
         "assessment_id": assessment_id,
         "source_commit": source_commit,
         "hash_algorithm": "sha256",
-        "artifact_count": len(entries),
-        "artifacts": entries,
+        "artifact_count": len(chained),
+        "artifacts": chained,
+        "chain_algorithm": _ENTRY_CHAIN,
+        "chain_root": chain_root,
         "integrity_note": (
-            "Hashes identify the bytes read at manifest-generation time; they do not "
-            "prove who created the artifact, when it was created, or whether its claims are true."
+            "The linked hashes detect manifest edits when verified against a trusted chain root. "
+            "They do not prove artifact authorship, trustworthy time, or whether claims are true. "
+            "Anchor chain_root or manifest_digest independently to establish tamper evidence."
         ),
     }
+    payload["manifest_digest"] = _digest(payload)
+    return payload
+
+
+def verify_evidence_manifest(payload: Mapping[str, Any]) -> bool:
+    """Verify entry ordering, per-entry links, chain root, and manifest digest.
+
+    This verifies internal consistency only. Callers must compare the returned
+    manifest digest or chain root with an independently trusted anchor.
+    """
+    if not isinstance(payload, Mapping):
+        return False
+    required = {
+        "schema_version", "assessment_id", "source_commit", "hash_algorithm",
+        "artifact_count", "artifacts", "chain_algorithm", "chain_root",
+        "integrity_note", "manifest_digest",
+    }
+    if set(payload) != required:
+        return False
+    if payload.get("schema_version") != "1.1" or payload.get("hash_algorithm") != "sha256":
+        return False
+    if payload.get("chain_algorithm") != _ENTRY_CHAIN:
+        return False
+    artifacts = payload.get("artifacts")
+    if not isinstance(artifacts, list) or len(artifacts) > MAX_EVIDENCE_ITEMS:
+        return False
+    if payload.get("artifact_count") != len(artifacts):
+        return False
+    previous = _ZERO_HASH
+    previous_path = ""
+    for item in artifacts:
+        if not isinstance(item, dict):
+            return False
+        entry_hash = item.get("entry_hash")
+        previous_hash = item.get("previous_entry_hash")
+        entry = {key: value for key, value in item.items() if key not in {"entry_hash", "previous_entry_hash"}}
+        if not isinstance(entry_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", entry_hash):
+            return False
+        if previous_hash != previous:
+            return False
+        path = entry.get("path")
+        if not isinstance(path, str) or path <= previous_path:
+            return False
+        if entry.get("status") == "hashed":
+            if not isinstance(entry.get("sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]):
+                return False
+            if type(entry.get("size_bytes")) is not int or entry["size_bytes"] < 0:
+                return False
+        elif entry.get("status") != "unavailable":
+            return False
+        calculated = _digest({"previous_entry_hash": previous, "entry": entry})
+        if calculated != entry_hash:
+            return False
+        previous = entry_hash
+        previous_path = path
+    if payload.get("chain_root") != previous:
+        return False
+    unsigned = {key: value for key, value in payload.items() if key != "manifest_digest"}
+    try:
+        return payload.get("manifest_digest") == _digest(unsigned)
+    except (TypeError, ValueError):
+        return False
 
 
 def serialize_evidence_manifest(payload: dict[str, object]) -> str:
