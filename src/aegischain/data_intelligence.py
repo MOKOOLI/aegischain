@@ -179,7 +179,9 @@ def _finding(
     )
 
 
-def analyze_dataset(\n    dataset: Dataset, workspace_root: Path, method_tracker: set[str] | None = None\n) -> tuple[Finding, ...]:
+def analyze_dataset(
+    dataset: Dataset, workspace_root: Path, method_tracker: set[str] | None = None
+) -> tuple[Finding, ...]:
     relative = dataset.path.resolve().relative_to(workspace_root.resolve()).as_posix()
     findings: list[Finding] = []
     row_count = len(dataset.rows)
