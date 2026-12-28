@@ -70,7 +70,8 @@ def test_adapter_profiles_dataset_and_does_not_leak_raw_values(tmp_path):
     rows = []
     for index in range(40):
         rows.append([index + 1, index * 1.5, "SENSITIVE_VALUE_DO_NOT_EXPORT"])
-    rows[5][1] = ""
+    for index in range(15):
+        rows[index][1] = ""
     path = write_csv(tmp_path / "events.csv", ["event_id", "amount", "api_token"], rows)
     context = AdapterContext.from_manifest(manifest(), tmp_path)
     result = DataIntelligenceAdapter().execute(context)
