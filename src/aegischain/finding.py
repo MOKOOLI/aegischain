@@ -53,11 +53,11 @@ class Finding:
                 raise ValueError(f"finding {label} must be a non-empty string")
         if self.analyzer_version is not None and not isinstance(self.analyzer_version, str):
             raise ValueError("finding analyzer_version must be a string or null")
-        if self.severity not in {"critical", "high", "medium", "low", "informational", "unknown"}:
+        if not isinstance(self.severity, str) or self.severity not in {"critical", "high", "medium", "low", "informational", "unknown"}:
             raise ValueError("invalid finding severity")
-        if self.confidence not in {"high", "medium", "low", "unknown"}:
+        if not isinstance(self.confidence, str) or self.confidence not in {"high", "medium", "low", "unknown"}:
             raise ValueError("invalid finding confidence")
-        if self.verification not in {"unverified", "reproduced", "confirmed", "rejected"}:
+        if not isinstance(self.verification, str) or self.verification not in {"unverified", "reproduced", "confirmed", "rejected"}:
             raise ValueError("invalid finding verification")
         if not isinstance(self.locations, tuple) or not all(
             isinstance(item, EvidenceLocation) for item in self.locations
