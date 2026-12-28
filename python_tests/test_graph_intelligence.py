@@ -132,7 +132,7 @@ def test_temporal_burst_detection_uses_utc_hourly_baseline_and_pseudonyms(tmp_pa
     bursts = [item for item in findings if item.rule_id == "GRAPH-TEMPORAL-ACTIVITY-BURST"]
     assert len(bursts) == 1
     assert "latest_hour_edge_count=8" in bursts[0].evidence[0]
-    assert "sha256:" in bursts[0].evidence[0]
+    assert "node_sha256=" in bursts[0].evidence[0]
     assert "hot" not in json.dumps(bursts[0].to_dict())
     assert bursts[0].verification == "unverified"
 
