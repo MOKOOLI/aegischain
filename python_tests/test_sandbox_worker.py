@@ -51,7 +51,15 @@ def test_worker_executes_only_its_allowlisted_adapter(tmp_path, monkeypatch, cap
     assert response["execution_metadata"]["robustness_flip_rate"] == "0.500000"
 
 
-def test_worker_rejects_target_scope_mismatch_without_leaking_details(monkeypatch, capsys):
+def test_worker_rejects_target_scope_mismatch_without_leaking_details(tmp_path, monkeypatch, capsys):
+    from aegischain.adapter import AdapterContext
+    (tmp_path / "datasets").mkdir()
+    context = AdapterContext.from_manifest(_manifest(), tmp_path)
+    monkeypatch.setattr(
+        AdapterContext,
+        "from_manifest",
+        classmethod(lambda cls, payload, workspace: context),
+    )
     request = {
         "protocol_version": "1.0",
         "assessment_id": "worker-test",
