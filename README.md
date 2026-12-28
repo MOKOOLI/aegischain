@@ -1,10 +1,10 @@
 # AegisChain
 
-**AI-Native Cybersecurity & Blockchain Intelligence Platform**
+**Unified AI, Cybersecurity, Data & Quantum Intelligence Platform**
 
 *Detect. Verify. Explain. Secure.*
 
-AegisChain is an open-source, evidence-first security engineering platform. Its initial focus is reproducible smart-contract security analysis in isolated local environments. The architecture is designed to grow into Web3 threat intelligence, AI/LLM security, application and cloud security, and cryptographic agility.
+AegisChain is an open-source, evidence-first security engineering platform. Its initial focus is reproducible smart-contract security analysis in isolated local environments. The architecture connects Web3 threat intelligence, AI/LLM and agent security, machine learning, data science, application/cloud security, and post-quantum cryptographic agility.
 
 > **Current status:** Foundation / early development. Features are implemented only when code, tests, and reproducible evidence exist. No production-readiness claim is made.
 
@@ -17,7 +17,7 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 | DeFi and cross-chain | Oracle assumptions, bridge message validation, replay and validator risks | Planned |
 | AI and LLM security | Prompt-injection testing, RAG boundaries, agent/tool authorization | Planned |
 | Application and cloud security | API, container, Kubernetes, CI/CD and supply-chain checks | Planned |
-| Cryptographic agility | Algorithm inventory and post-quantum migration readiness | Research/planned |
+| Cryptographic agility | Algorithm inventory and post-quantum migration readiness | Research/planned |\n| Data science and ML | Dataset profiling, robust anomaly detection, distribution drift, optional Isolation Forest | Initial local adapter |
 
 ## Engineering principles
 
@@ -26,7 +26,7 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 - **Safe by default:** local-only vulnerable fixtures; no unauthorized scanning, exploitation, or transaction submission.
 - **Reproducibility:** record commit SHA, tool versions, test command, and artifacts.
 - **No secrets:** never commit private keys, seed phrases, tokens, credentials, or production data.
-- **Modular architecture:** domain-specific analyzers share a common finding and evidence model.
+- **Modular architecture:** domain-specific analyzers share a common finding and evidence model.\n- **Privacy-aware analytics:** local datasets are bounded and read-only; raw cell values are never copied into findings.\n- **Model humility:** ML scores are unverified signals, not proof of fraud, compromise, or causation.
 
 ## Initial smart-contract lab
 
@@ -76,7 +76,7 @@ aegis validate-manifest --manifest examples/local-assessment.json
 aegis render-report --manifest examples/local-assessment.json --findings findings.json --output-dir build/aegis-report
 ```
 
-AegisChain is designed around one coordinated assessment and one evidence-linked report across EVM/blockchain, AI/agents, AppSec/API, cloud/container, supply chain, cryptography, data governance, and operational resilience. See [the Unified Assessment Model](docs/UNIFIED_ASSESSMENT_MODEL.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [AI/agent security](docs/AI_AGENT_SECURITY.md), and [security policy](SECURITY.md).
+AegisChain is designed around one coordinated assessment and one evidence-linked report across EVM/blockchain, AI/agents, AppSec/API, cloud/container, supply chain, cryptography, data science/ML, data governance, and operational resilience. See [Data Intelligence](docs/DATA_INTELLIGENCE.md) for the first local analytics adapter. See [the Unified Assessment Model](docs/UNIFIED_ASSESSMENT_MODEL.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [AI/agent security](docs/AI_AGENT_SECURITY.md), and [security policy](SECURITY.md).
 
 ## Responsible use
 
