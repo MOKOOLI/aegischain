@@ -105,7 +105,9 @@ sandboxed. See [ADAPTER_SANDBOX.md](ADAPTER_SANDBOX.md) and
 
 Evidence manifests use a deterministic SHA-256 linked chain for artifact
 integrity. An optional Ed25519 detached signature authenticates the manifest
-digest to a caller-trusted public key. Key identity must be established
-independently; there is no PKI, timestamp, revocation, or transparency service.
-The signing key is not reused for approval HMAC tokens. See
-[EVIDENCE_SIGNATURES.md](EVIDENCE_SIGNATURES.md).
+digest to a caller-trusted public key. An optional offline registry can pin
+active evidence-signing key fingerprints and reject revoked or unknown keys;
+the registry itself must be provisioned independently. There is no PKI,
+trusted timestamp, remote revocation service, or transparency log. The signing
+key is not reused for approval HMAC tokens. See [EVIDENCE_SIGNATURES.md](EVIDENCE_SIGNATURES.md)
+and [EVIDENCE_TRUST_REGISTRY.md](EVIDENCE_TRUST_REGISTRY.md).
