@@ -55,3 +55,24 @@ AI may assist triage and explanation, but it cannot promote a finding to confirm
 ## Shared adapter execution contract
 
 Specialist analyzers implement the common interface in `src/aegischain/adapter.py`. A validated `AdapterContext` resolves target paths against the workspace root, while `SecurityAdapter` checks module enablement and supported target kinds before invoking analysis. Each run returns an explicit status, normalized findings, evidence artifact references, execution metadata, and limitations. This is an execution contract only; it does not add scanner capability or grant authority to access external targets. See [ADAPTER_CONTRACT.md](ADAPTER_CONTRACT.md) for status semantics and safety requirements.
+
+
+## Cross-domain correlation
+
+The unified assessment report can include bounded cross-domain correlation
+hypotheses when findings from different adapter domains reference the same
+workspace-relative source file. Each group records the domains, finding
+fingerprints, severity/confidence/verification distributions, and whether a
+full target commit was available.
+
+This is deliberately conservative:
+- Correlation status is always `hypothesis` with low confidence.
+- No root cause, exploitability, causal relationship, or risk escalation is inferred.
+- Original findings retain their own severity and verification state.
+- Absolute paths, traversal paths, ambiguous analyzer-to-domain mappings, and
+  same-domain-only groups are excluded.
+- Unbound correlations are clearly labeled because source revisions cannot be
+  established from the available metadata.
+- Output is bounded to 100 groups and 50 fingerprints per group.
+
+See [CROSS_DOMAIN_CORRELATION.md](CROSS_DOMAIN_CORRELATION.md).
