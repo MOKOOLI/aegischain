@@ -126,9 +126,9 @@ def build_report(manifest: dict[str, Any], findings: list[Finding]) -> dict[str,
 
 def _escape_markdown(value: str) -> str:
     """Escape untrusted analyzer/manifest text before placing it in Markdown."""
-    escaped = value.replace("\\\\", "\\\\\\\\")
+    escaped = value.replace(chr(92), chr(92) * 2)
     for character in ("&", "<", ">", chr(96), "*", "_", "{", "}", "[", "]", "(", ")", "#", "+", "-", ".", "!", "|"):
-        escaped = escaped.replace(character, "\\\\" + character)
+        escaped = escaped.replace(character, chr(92) + character)
     return escaped
 
 
@@ -139,7 +139,7 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines = [
         f"# AegisChain Assessment: {_escape_markdown(report['assessment_id'])}",
         "",
-        f"- Execution status: `{report['execution_status']}`",
+        f"- Execution status: {_escape_markdown(report['execution_status'])}",
         "- Authorization: explicitly declared in manifest",
         f"- Findings: **{summary['finding_count']}**",
         f"- Confirmed findings: **{summary['confirmed_count']}**",
@@ -151,7 +151,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         lines.append(f"- {severity}: {count}")
     lines.extend(["", "## Domain coverage", ""])
     for module, status in report["coverage"].items():
-        lines.append(f"- `{module}`: `{status}`")
+        lines.append(f"- {_escape_markdown(module)}: {_escape_markdown(status)}")
     lines.extend(["", "## Findings", ""])
     if not report["findings"]:
         lines.append("No normalized findings were supplied. This is not evidence that the target is secure.")
@@ -159,10 +159,10 @@ def render_markdown(report: dict[str, Any]) -> str:
         lines.extend([
             f"### [{_escape_markdown(item['severity'].upper())}] {_escape_markdown(item['title'])}",
             "",
-            f"- Rule: `{item['rule_id']}`",
-            f"- Verification: `{item['verification']}`",
-            f"- Confidence: `{item['confidence']}`",
-            f"- Fingerprint: `{item['fingerprint']}`",
+            f"- Rule: {_escape_markdown(item['rule_id'])}",
+            f"- Verification: {_escape_markdown(item['verification'])}",
+            f"- Confidence: {_escape_markdown(item['confidence'])}",
+            f"- Fingerprint: {_escape_markdown(item['fingerprint'])}",
             "",
             _escape_markdown(item["description"]),
             "",
