@@ -18,7 +18,8 @@ Every attempted adapter record in `assessment.json` contains an
 | `network` | `disabled`, `not_established`, or `not_enforced`. |
 | `execution_boundary` | `bubblewrap` or `in_process_trusted`. |
 | `isolation_status` | `established`, `failed_closed`, or `not_isolated`. |
-| `invocation_digest` | SHA-256 identifier for assessment ID, adapter name/version/domain, normalized target scope, and runtime-config digest when applicable. |
+| `manifest_digest` | SHA-256 identifier for the exact validated manifest JSON after canonical serialization. |
+| `invocation_digest` | SHA-256 identifier for assessment ID, manifest digest, adapter name/version/domain, normalized target scope, and runtime-config digest when applicable. |
 | `runtime_config_digest` | For Bubblewrap selections, SHA-256 identifier for declared argv, runtime-root paths, Bubblewrap path, and resource policy. |
 
 The Markdown assessment contains the same boundary state and digest identifiers
