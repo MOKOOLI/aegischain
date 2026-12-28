@@ -13,7 +13,12 @@ from .data_intelligence import DataIntelligenceAdapter
 from .graph_intelligence import GraphIntelligenceAdapter
 from .model_evaluation_adapter import ModelEvaluationAdapter
 from .model_robustness_adapter import ModelRobustnessAdapter
-from .sandboxed_adapters import model_evaluation_sandbox_adapter, model_robustness_sandbox_adapter
+from .sandboxed_adapters import (
+    data_intelligence_sandbox_adapter,
+    graph_intelligence_sandbox_adapter,
+    model_evaluation_sandbox_adapter,
+    model_robustness_sandbox_adapter,
+)
 from .evidence_provenance import verify_evidence_manifest
 from .secure_io import read_regular_file_nofollow
 from .chain_integrity import ChainSnapshotError, audit_chain_snapshot
@@ -50,6 +55,8 @@ def main() -> int:
     run.add_argument("--workspace-root", default=".", help="root directory containing declared local targets")
     run.add_argument("--output-dir", required=True, help="local output directory for JSON, Markdown, SARIF, and provenance")
     run.add_argument("--source-commit", help="optional full Git commit SHA to bind into the evidence manifest")
+    run.add_argument("--sandbox-data-intelligence", action="store_true", help="run data-intelligence in the Linux bubblewrap sandbox; no in-process fallback")
+    run.add_argument("--sandbox-graph-intelligence", action="store_true", help="run graph-intelligence in the Linux bubblewrap sandbox; no in-process fallback")
     run.add_argument("--sandbox-model-evaluation", action="store_true", help="run model-evaluation in the Linux bubblewrap sandbox; no in-process fallback")
     run.add_argument("--sandbox-model-robustness", action="store_true", help="run model-robustness in the Linux bubblewrap sandbox; no in-process fallback")
     run.add_argument("--sandbox-python", help="absolute Python executable visible inside the sandbox")
@@ -108,34 +115,37 @@ def main() -> int:
     if args.command == "run-assessment":
         try:
             manifest = load_manifest(args.manifest)
-            adapters = [DataIntelligenceAdapter(), GraphIntelligenceAdapter()]
-            sandbox_selected = args.sandbox_model_evaluation or args.sandbox_model_robustness
+            sandbox_names = {
+                "data-intelligence": args.sandbox_data_intelligence,
+                "graph-intelligence": args.sandbox_graph_intelligence,
+                "model-evaluation": args.sandbox_model_evaluation,
+                "model-robustness": args.sandbox_model_robustness,
+            }
+            sandbox_selected = any(sandbox_names.values())
             runtime_options = args.sandbox_python or args.sandbox_package_root or args.sandbox_runtime_root or args.sandbox_bwrap
             if sandbox_selected:
                 if not args.sandbox_python or not args.sandbox_package_root or not args.sandbox_runtime_root:
                     raise ValueError("sandbox adapter selection requires --sandbox-python, --sandbox-package-root, and at least one --sandbox-runtime-root")
-                if args.sandbox_model_evaluation:
-                    adapters.append(model_evaluation_sandbox_adapter(
+            elif runtime_options:
+                raise ValueError("sandbox runtime options require at least one --sandbox-* adapter selection")
+
+            adapters = []
+            factories = {
+                "data-intelligence": (DataIntelligenceAdapter, data_intelligence_sandbox_adapter),
+                "graph-intelligence": (GraphIntelligenceAdapter, graph_intelligence_sandbox_adapter),
+                "model-evaluation": (ModelEvaluationAdapter, model_evaluation_sandbox_adapter),
+                "model-robustness": (ModelRobustnessAdapter, model_robustness_sandbox_adapter),
+            }
+            for name, (trusted_type, sandbox_factory) in factories.items():
+                if sandbox_names[name]:
+                    adapters.append(sandbox_factory(
                         python_executable=args.sandbox_python,
                         runtime_roots=args.sandbox_runtime_root,
                         package_root=args.sandbox_package_root,
                         bwrap_path=args.sandbox_bwrap,
                     ))
                 else:
-                    adapters.append(ModelEvaluationAdapter())
-                if args.sandbox_model_robustness:
-                    adapters.append(model_robustness_sandbox_adapter(
-                        python_executable=args.sandbox_python,
-                        runtime_roots=args.sandbox_runtime_root,
-                        package_root=args.sandbox_package_root,
-                        bwrap_path=args.sandbox_bwrap,
-                    ))
-                else:
-                    adapters.append(ModelRobustnessAdapter())
-            else:
-                if runtime_options:
-                    raise ValueError("sandbox runtime options require --sandbox-model-evaluation or --sandbox-model-robustness")
-                adapters.extend([ModelEvaluationAdapter(), ModelRobustnessAdapter()])
+                    adapters.append(trusted_type())
             result = run_assessment(manifest, args.workspace_root, adapters)
             paths = write_assessment_result(
                 result, args.output_dir, evidence_root=args.workspace_root, source_commit=args.source_commit
