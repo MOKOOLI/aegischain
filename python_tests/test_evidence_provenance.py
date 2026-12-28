@@ -232,3 +232,23 @@ def test_verifier_rejects_unavailable_artifact_when_workspace_verification_reque
     manifest = build_evidence_manifest("missing-test", root, ["missing.json"])
     assert verify_evidence_manifest(manifest) is True
     assert verify_evidence_manifest(manifest, workspace_root=root) is False
+
+
+
+def test_verifier_rejects_malformed_schema_types_and_entry_shapes(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    (root / "trace.txt").write_text("evidence", encoding="utf-8")
+    manifest = build_evidence_manifest("schema-test", root, ["trace.txt"])
+
+    invalid_count = dict(manifest)
+    invalid_count["artifact_count"] = True
+    assert verify_evidence_manifest(invalid_count) is False
+
+    invalid_commit = dict(manifest)
+    invalid_commit["source_commit"] = "not-a-full-commit"
+    assert verify_evidence_manifest(invalid_commit) is False
+
+    invalid_entry = json.loads(serialize_evidence_manifest(manifest))
+    invalid_entry["artifacts"][0]["unexpected"] = "extra"
+    assert verify_evidence_manifest(invalid_entry) is False
