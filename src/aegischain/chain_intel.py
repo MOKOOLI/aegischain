@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 import json
 import re
-from typing import Iterable, Mapping
+from typing import Iterable, Mapping, Protocol
 
 
 _HASH_RE = re.compile(r"^0x[0-9a-fA-F]{64}$")
@@ -51,6 +51,52 @@ class BlockHeader:
         _require_hash(self.block_hash, "block_hash")
         _require_hash(self.parent_hash, "parent_hash")
         _require_uint(self.timestamp, "block timestamp")
+
+
+@dataclass(frozen=True, slots=True)
+class ChainWatchConfig:
+    """Explicit chain/contract scope; endpoint credentials remain outside the manifest."""
+
+    chain_id: int
+    chain_name: str
+    contract_addresses: tuple[str, ...]
+    rpc_endpoint_env_var: str
+    finality_depth: int = 12
+
+    def __post_init__(self) -> None:
+        _require_uint(self.chain_id, "chain_id")
+        if self.chain_id == 0:
+            raise ValueError("chain_id must be greater than zero")
+        if not isinstance(self.chain_name, str) or not self.chain_name.strip():
+            raise ValueError("chain_name must be a non-empty string")
+        if not isinstance(self.contract_addresses, tuple) or not self.contract_addresses:
+            raise ValueError("at least one explicitly watched contract is required")
+        normalized = [address.lower() for address in self.contract_addresses]
+        for address_value in self.contract_addresses:
+            _require_address(address_value, "watched contract address")
+        if len(set(normalized)) != len(normalized):
+            raise ValueError("watched contract addresses must be unique")
+        if not isinstance(self.rpc_endpoint_env_var, str) or not re.fullmatch(
+            r"[A-Z][A-Z0-9_]{2,63}", self.rpc_endpoint_env_var
+        ):
+            raise ValueError("RPC endpoint must be referenced by an environment variable name")
+        _require_uint(self.finality_depth, "finality_depth")
+
+
+@dataclass(frozen=True, slots=True)
+class BlockBatch:
+    header: BlockHeader
+    events: tuple["ChainEvent", ...]
+
+
+class ReadOnlyEventSource(Protocol):
+    """Injected read-only provider interface; no transaction methods are exposed."""
+
+    def get_block(self, block_number: int) -> BlockBatch:
+        """Return one block header and its decoded logs for the configured chain."""
+        ...
+
+
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,6 +233,25 @@ class ChainIntelMonitor:
             event for event in self.canonical_events
             if head.number - event.block_number >= self.finality_depth
         )
+
+    def ingest_configured_block(
+        self,
+        config: ChainWatchConfig,
+        header: BlockHeader,
+        events: Iterable[ChainEvent],
+        *,
+        now: int,
+    ) -> IngestResult:
+        """Apply an explicit chain and contract allowlist before event ingestion."""
+        if header.chain_id != config.chain_id:
+            raise ValueError("block chain_id does not match configured chain")
+        watched = {address_value.lower() for address_value in config.contract_addresses}
+        batch = tuple(events)
+        if any(event.contract_address.lower() not in watched for event in batch):
+            raise PermissionError("event contract is outside the configured watchlist")
+        if self.finality_depth != config.finality_depth:
+            raise ValueError("monitor finality depth differs from chain configuration")
+        return self.ingest_block(header, batch, now=now)
 
     def ingest_block(
         self,
