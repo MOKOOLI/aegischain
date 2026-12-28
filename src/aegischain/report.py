@@ -208,7 +208,7 @@ def render_markdown(report: dict[str, Any]) -> str:
                 "",
                 f"- Source file: {_escape_markdown(str(item.get('source_file', 'unknown')))}",
                 f"- Domains: {_escape_markdown(', '.join(item.get('domains', [])))}",
-                f"- Related findings: {int(item.get('finding_count', 0))}",
+                f"- Related findings: {_escape_markdown(str(item.get('finding_count', 0)))}",
                 f"- Commit binding: {_escape_markdown(str(item.get('source_commit_binding', 'unbound')))}",
                 f"- Correlation ID: {_escape_markdown(str(item.get('correlation_id', '')))}",
                 "",
