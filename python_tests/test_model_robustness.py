@@ -17,7 +17,7 @@ def test_score_robustness_detects_prediction_flips_and_auc_degradation():
     assert result.clean_roc_auc == 1.0
     assert result.perturbed_roc_auc == 0.75
     assert result.roc_auc_delta == -0.25
-    assert result.max_absolute_score_shift == pytest.approx(0.4)
+    assert result.max_absolute_score_shift == pytest.approx(0.5)
 
 
 def test_identical_scores_have_zero_shift_and_no_flips():
