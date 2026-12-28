@@ -22,6 +22,10 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+def _reject_constant(value: str) -> None:
+    raise ValueError("non-finite JSON numbers are not permitted")
+
+
 def _response(*, status: str, findings=(), artifacts=(), limitations=(), metadata=None) -> dict[str, Any]:
     return {
         "protocol_version": "1.0",
@@ -41,7 +45,11 @@ def main() -> int:
         ), separators=(",", ":")))
         return 2
     try:
-        request = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+        request = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_unique_object,
+            parse_constant=_reject_constant,
+        )
         if not isinstance(request, dict) or set(request) != {
             "protocol_version", "assessment_id", "adapter_name", "target_scope", "manifest"
         }:
