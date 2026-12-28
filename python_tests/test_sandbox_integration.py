@@ -10,7 +10,7 @@ import sys
 import pytest
 
 from aegischain.adapter import AdapterContext, AdapterStatus
-from aegischain.sandboxed_adapters import model_robustness_sandbox_adapter
+from aegischain.sandboxed_adapters import model_evaluation_sandbox_adapter, model_robustness_sandbox_adapter
 
 
 pytestmark = pytest.mark.skipif(
@@ -118,3 +118,68 @@ def test_bubblewrap_runs_adapter_or_fails_closed_when_host_disables_namespaces(t
     observed = json.loads(probe.stdout)
     assert observed["interfaces"] == ["lo"]
     assert observed["workspace_read_only"] is True
+
+
+
+def test_bubblewrap_runs_model_evaluation_or_fails_closed_when_host_disables_namespaces(tmp_path, monkeypatch):
+    source_package = Path(__file__).parents[1] / "src" / "aegischain"
+    runtime_root = tmp_path / "runtime"
+    package_root = runtime_root / "site-packages"
+    package_root.mkdir(parents=True)
+    shutil.copytree(source_package, package_root / "aegischain")
+
+    workspace = tmp_path / "workspace"
+    datasets = workspace / "datasets"
+    datasets.mkdir(parents=True)
+    with (datasets / "classifier.evaluation.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["y_true", "y_score"])
+        writer.writerows([[0, 0.05], [0, 0.20], [1, 0.80], [1, 0.95]])
+
+    manifest = {
+        "schema_version": "1.0",
+        "assessment_id": "bubblewrap-model-evaluation-integration",
+        "authorization": {
+            "authorized": True,
+            "scope_description": "Synthetic local model-evaluation fixture",
+        },
+        "targets": [{"kind": "repository", "path": "datasets"}],
+        "modules": {"data_science_ml": True},
+    }
+    context = AdapterContext.from_manifest(manifest, workspace)
+    roots = _runtime_roots(runtime_root)
+    python = Path(sys.executable).resolve(strict=True)
+    bwrap = Path(shutil.which("bwrap")).resolve(strict=True)
+    adapter = model_evaluation_sandbox_adapter(
+        python_executable=python,
+        runtime_roots=roots,
+        package_root=package_root,
+        bwrap_path=bwrap,
+    )
+
+    from aegischain import sandbox_adapter as sandbox_module
+    original_runner = sandbox_module.run_sandboxed
+    captured = {}
+
+    def diagnostic_runner(*args, **kwargs):
+        execution = original_runner(*args, **kwargs)
+        captured["execution"] = execution
+        return execution
+
+    monkeypatch.setattr(sandbox_module, "run_sandboxed", diagnostic_runner)
+    result = adapter.execute(context)
+    diagnostic = captured.get("execution")
+
+    if result.status is AdapterStatus.FAILED:
+        assert diagnostic is not None
+        assert diagnostic.returncode != 0
+        assert "Creating new namespace failed" in diagnostic.stderr
+        assert result.findings == ()
+        assert result.execution_metadata == {}
+        return
+
+    assert result.status is AdapterStatus.COMPLETED, result.limitations
+    assert result.execution_metadata["evaluation_roc_auc"] == "1.000000"
+    assert result.execution_metadata["evaluation_samples"] == "4"
+    assert result.execution_metadata["network"] == "disabled"
+    assert result.evidence_artifacts == ("datasets/classifier.evaluation.csv",)
