@@ -14,7 +14,17 @@ The signed canonical JSON claims contain:
 
 The verifier enforces a maximum 300-second lifetime, a 30-second future-clock
 skew allowance, exact action/scope matching, constant-time signature comparison,
-and atomic one-time nonce consumption using SQLite `BEGIN IMMEDIATE`.
+and atomic one-time nonce consumption using SQLite BEGIN IMMEDIATE.
+
+## Policy integration
+
+The tool authorization policy now requires a valid signed approval token for
+destructive calls when require_approval_for_destructive is enabled. The token
+is bound to the exact tool.execute:<tool_name> action and to both the policy
+identifier and requesting principal. A replay, mismatch, invalid signature,
+expired token, or unavailable nonce store fails closed. The legacy
+human_approved=True boolean is intentionally ignored: a UI boolean is not
+proof of authenticated approval.
 
 ## Key management and trust boundary
 
@@ -25,14 +35,9 @@ The nonce database directory must also be writable only by that identity.
 This module does not implement key rotation, asymmetric signer identity,
 hardware-backed keys, or a remote approval service.
 
-## Integration status
-
-This is a tested verification primitive, **not yet connected to the assessment
-orchestrator, agent tool dispatcher, CI release workflow, or any consequential
-action**. No operation becomes authorized merely because this module exists.
-Integrations must call verification immediately before the action, bind action
-and scope to server-side policy, fail closed when nonce storage is unavailable,
-and ensure there is no alternate unverified execution path.
+The policy primitive still does not authenticate the requesting principal or
+sandbox tool execution. Callers must authenticate identities independently and
+must invoke policy evaluation immediately before execution without a bypass path.
 
 No network calls, transaction signing, wallet access, or public-chain actions
 are implemented.
