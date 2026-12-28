@@ -242,3 +242,43 @@ def test_parent_execution_metadata_overrides_child_claims(tmp_path, monkeypatch)
     assert result.status is AdapterStatus.COMPLETED
     assert result.execution_metadata["mode"] == "bubblewrap"
     assert result.execution_metadata["network"] == "disabled"
+
+
+@pytest.mark.parametrize(
+    "stdout",
+    [
+        '{"protocol_version":"1.0","status":NaN}',
+        '{"protocol_version":"1.0","status":Infinity}',
+        '{"protocol_version":"1.0","status":-Infinity}',
+    ],
+)
+def test_adapter_rejects_non_finite_json_numbers(tmp_path, monkeypatch, stdout):
+    from aegischain import sandbox_adapter
+
+    workspace = tmp_path / "workspace"
+    (workspace / "target").mkdir(parents=True)
+    context = AdapterContext.from_manifest(make_manifest(), workspace)
+    monkeypatch.setattr(
+        sandbox_adapter,
+        "run_sandboxed",
+        lambda *args, **kwargs: SandboxResult(0, stdout, "", 0.01, False, False),
+    )
+    result = make_adapter().execute(context)
+    assert result.status is AdapterStatus.FAILED
+
+
+def test_adapter_rejects_lone_surrogate_response(tmp_path, monkeypatch):
+    from aegischain import sandbox_adapter
+
+    workspace = tmp_path / "workspace"
+    (workspace / "target").mkdir(parents=True)
+    context = AdapterContext.from_manifest(make_manifest(), workspace)
+    monkeypatch.setattr(
+        sandbox_adapter,
+        "run_sandboxed",
+        lambda *args, **kwargs: SandboxResult(
+            0, '{"protocol_version":"1.0","status":"\\ud800"}', "", 0.01, False, False
+        ),
+    )
+    result = make_adapter().execute(context)
+    assert result.status is AdapterStatus.FAILED
