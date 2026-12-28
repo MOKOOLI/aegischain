@@ -277,3 +277,35 @@ def test_bubblewrap_runs_graph_intelligence_or_fails_closed_when_host_disables_n
         fixture_name="network.edges.csv",
         fixture_content="source,target\nhub,leaf-1\nhub,leaf-2\nleaf-1,peer-1\nleaf-2,peer-2\n",
     )
+
+
+def test_sandbox_doctor_reports_real_host_isolation_capability(tmp_path, monkeypatch, capsys):
+    from aegischain import cli
+
+    runtime_root = tmp_path / "runtime"
+    package_root = runtime_root / "site-packages"
+    package_root.mkdir(parents=True)
+    python = Path(sys.executable).resolve(strict=True)
+    roots = _runtime_roots(package_root)
+    bwrap = Path(shutil.which("bwrap")).resolve(strict=True)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "aegis", "sandbox-doctor",
+            "--sandbox-python", str(python),
+            *sum((["--sandbox-runtime-root", str(root)] for root in roots), []),
+            "--sandbox-bwrap", str(bwrap),
+        ],
+    )
+    exit_code = cli.main()
+    output = capsys.readouterr().out
+    result = json.loads(output)
+    if result["sandbox_status"] == "available":
+        print("sandbox-doctor: positive namespace, loopback-only, read-only workspace probe")
+        assert exit_code == 0
+        assert result["network_isolated"] is True
+        assert result["workspace_read_only"] is True
+    else:
+        print("sandbox-doctor: host denied namespace creation; doctor reported unavailable")
+        assert exit_code == 2
+        assert result["sandbox_status"] == "unavailable"
