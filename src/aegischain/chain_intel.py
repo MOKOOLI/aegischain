@@ -397,3 +397,39 @@ def derive_risk_signals(
             stale_observation=stale_observation,
         ),
     )
+
+
+
+def ingest_range(
+    source: ReadOnlyEventSource,
+    config: ChainWatchConfig,
+    monitor: ChainIntelMonitor,
+    start_block: int,
+    end_block: int,
+    *,
+    now: int,
+    max_blocks: int = 100,
+) -> tuple[IngestResult, ...]:
+    """Read a bounded, caller-selected block interval through an injected source."""
+    _require_uint(start_block, "start_block")
+    _require_uint(end_block, "end_block")
+    _require_uint(max_blocks, "max_blocks")
+    _require_uint(now, "now")
+    if end_block < start_block:
+        raise ValueError("end_block must be greater than or equal to start_block")
+    if max_blocks == 0 or end_block - start_block + 1 > max_blocks:
+        raise ValueError("requested block interval exceeds configured bound")
+
+    results: list[IngestResult] = []
+    for number in range(start_block, end_block + 1):
+        batch = source.get_block(number)
+        if not isinstance(batch, BlockBatch):
+            raise TypeError("event source must return BlockBatch")
+        if batch.header.number != number:
+            raise ValueError("event source returned an unexpected block number")
+        results.append(
+            monitor.ingest_configured_block(
+                config, batch.header, batch.events, now=now
+            )
+        )
+    return tuple(results)
