@@ -8,6 +8,7 @@ from aegischain.execution import AdapterExecution, AssessmentResult, write_asses
 from aegischain.evidence_provenance import (
     build_evidence_manifest,
     serialize_evidence_manifest,
+    verify_evidence_manifest,
 )
 
 
@@ -23,12 +24,14 @@ def test_hashes_artifact_without_copying_content(tmp_path):
 
     assert result["artifact_count"] == 1
     artifact = result["artifacts"][0]
-    assert artifact == {
+    assert {key: artifact[key] for key in ("path", "status", "sha256", "size_bytes")} == {
         "path": "trace.json",
         "status": "hashed",
         "sha256": hashlib.sha256(content).hexdigest(),
         "size_bytes": len(content),
     }
+    assert artifact["previous_entry_hash"] == "0" * 64
+    assert verify_evidence_manifest(result) is True
     assert "synthetic evidence only" not in serialize_evidence_manifest(result)
 
 
@@ -44,6 +47,7 @@ def test_manifest_is_deterministic_and_deduplicates_refs(tmp_path):
     assert first == second
     assert serialize_evidence_manifest(first) == serialize_evidence_manifest(second)
     assert [item["path"] for item in first["artifacts"]] == ["a.txt", "b.txt"]
+    assert verify_evidence_manifest(first) is True
 
 
 def test_unavailable_artifact_is_explicit(tmp_path):
@@ -52,11 +56,11 @@ def test_unavailable_artifact_is_explicit(tmp_path):
 
     result = build_evidence_manifest("a", root, ["missing.json"])
 
-    assert result["artifacts"] == [{
-        "path": "missing.json",
-        "status": "unavailable",
-        "reason": "unreadable_or_out_of_policy",
-    }]
+    artifact = result["artifacts"][0]
+    assert artifact["path"] == "missing.json"
+    assert artifact["status"] == "unavailable"
+    assert artifact["reason"] == "unreadable_or_out_of_policy"
+    assert verify_evidence_manifest(result) is True
 
 
 def test_symlink_artifact_is_not_followed(tmp_path):
@@ -124,3 +128,44 @@ def test_assessment_writer_emits_evidence_manifest(tmp_path):
     assert manifest["source_commit"] == "b" * 40
     assert manifest["artifacts"][0]["status"] == "hashed"
     assert manifest["artifacts"][0]["path"] == "trace.json"
+
+
+
+def test_verifier_detects_artifact_entry_tampering(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    (root / "trace.json").write_text('{"safe":true}', encoding="utf-8")
+    manifest = build_evidence_manifest("chain-test", root, ["trace.json"])
+    assert verify_evidence_manifest(manifest) is True
+
+    tampered = json.loads(serialize_evidence_manifest(manifest))
+    tampered["artifacts"][0]["sha256"] = "0" * 64
+    assert verify_evidence_manifest(tampered) is False
+
+
+def test_verifier_detects_chain_reordering_and_root_tampering(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    (root / "a.txt").write_text("a", encoding="utf-8")
+    (root / "b.txt").write_text("b", encoding="utf-8")
+    manifest = build_evidence_manifest("chain-test", root, ["a.txt", "b.txt"])
+
+    reordered = json.loads(serialize_evidence_manifest(manifest))
+    reordered["artifacts"].reverse()
+    assert verify_evidence_manifest(reordered) is False
+
+    wrong_root = json.loads(serialize_evidence_manifest(manifest))
+    wrong_root["chain_root"] = "f" * 64
+    assert verify_evidence_manifest(wrong_root) is False
+
+
+def test_verifier_accepts_empty_chain_and_rejects_manifest_digest_tampering(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    manifest = build_evidence_manifest("empty-chain", root, [])
+    assert manifest["chain_root"] == "0" * 64
+    assert verify_evidence_manifest(manifest) is True
+
+    tampered = dict(manifest)
+    tampered["assessment_id"] = "other-assessment"
+    assert verify_evidence_manifest(tampered) is False
