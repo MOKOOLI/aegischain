@@ -42,7 +42,8 @@ input files, and snapshots larger than 5 MB.
 
 Per-header `depth_finalized` means only that the configured number of later
 headers is present in a contiguous snapshot. It is an operator convention, not
-Ethereum consensus finality or a proof of canonical-chain status.
+Ethereum consensus finality or a proof of canonical-chain status. Finality is
+withheld while a reorganization signal is under review or the chain ID changed.
 
 ## Trust boundaries
 
