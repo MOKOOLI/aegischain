@@ -164,3 +164,54 @@ def test_adapter_rejects_nonzero_process_exit(tmp_path, monkeypatch):
     result = make_adapter().execute(context)
     assert result.status is AdapterStatus.FAILED
     assert "failure details" not in str(result)
+
+
+def test_adapter_accepts_only_normalized_unverified_findings(tmp_path, monkeypatch):
+    from aegischain import sandbox_adapter
+
+    workspace = tmp_path / "workspace"
+    (workspace / "target").mkdir(parents=True)
+    context = AdapterContext.from_manifest(make_manifest(), workspace)
+    finding = {
+        "schema_version": "1.0",
+        "fingerprint": "a" * 64,
+        "analyzer": "sandbox-fixture",
+        "analyzer_version": "1.0",
+        "rule_id": "FIXTURE-2",
+        "title": "Synthetic unverified signal",
+        "description": "A test-only signal.",
+        "severity": "low",
+        "confidence": "medium",
+        "verification": "unverified",
+        "locations": [{"source_file": "target/sample.txt", "start_line": 1}],
+        "evidence": ["Synthetic fixture output."],
+    }
+    monkeypatch.setattr(
+        sandbox_adapter,
+        "run_sandboxed",
+        lambda *args, **kwargs: SandboxResult(
+            0, response(findings=[finding]), "", 0.01, False, False
+        ),
+    )
+    result = make_adapter().execute(context)
+    assert result.status is AdapterStatus.COMPLETED
+    assert len(result.findings) == 1
+    assert result.findings[0].verification == "unverified"
+
+
+def test_adapter_rejects_output_limited_response(tmp_path, monkeypatch):
+    from aegischain import sandbox_adapter
+
+    workspace = tmp_path / "workspace"
+    (workspace / "target").mkdir(parents=True)
+    context = AdapterContext.from_manifest(make_manifest(), workspace)
+    monkeypatch.setattr(
+        sandbox_adapter,
+        "run_sandboxed",
+        lambda *args, **kwargs: SandboxResult(
+            0, response(), "", 0.01, False, True
+        ),
+    )
+    result = make_adapter().execute(context)
+    assert result.status is AdapterStatus.FAILED
+    assert "output limit" in result.limitations[0]
