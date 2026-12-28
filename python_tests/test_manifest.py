@@ -1,0 +1,57 @@
+import json
+
+import pytest
+
+from aegischain.manifest import load_manifest, validate_manifest
+
+
+def valid_manifest():
+    return {
+        "schema_version": "1.0",
+        "assessment_id": "test-001",
+        "authorization": {
+            "authorized": True,
+            "scope_description": "Owned local test repository",
+        },
+        "targets": [{"kind": "repository", "path": "."}],
+        "modules": {"evm_smart_contract": True, "ai_agent_llm": False},
+    }
+
+
+def test_accepts_explicitly_authorized_local_manifest():
+    validate_manifest(valid_manifest())
+
+
+def test_rejects_missing_explicit_authorization():
+    payload = valid_manifest()
+    payload["authorization"]["authorized"] = False
+    with pytest.raises(ValueError, match="explicit authorization"):
+        validate_manifest(payload)
+
+
+@pytest.mark.parametrize("path", ["https://example.com", "../outside", "/etc/passwd", "\\\\host\\share"])
+def test_rejects_remote_or_out_of_scope_targets(path):
+    payload = valid_manifest()
+    payload["targets"][0]["path"] = path
+    with pytest.raises(ValueError):
+        validate_manifest(payload)
+
+
+def test_rejects_unknown_module():
+    payload = valid_manifest()
+    payload["modules"]["arbitrary_scanner"] = True
+    with pytest.raises(ValueError, match="unknown modules"):
+        validate_manifest(payload)
+
+
+def test_loads_manifest_from_disk(tmp_path):
+    path = tmp_path / "assessment.json"
+    path.write_text(json.dumps(valid_manifest()), encoding="utf-8")
+    assert load_manifest(path)["assessment_id"] == "test-001"
+
+
+def test_rejects_empty_enabled_module_set():
+    payload = valid_manifest()
+    payload["modules"] = {"evm_smart_contract": False}
+    with pytest.raises(ValueError, match="at least one module"):
+        validate_manifest(payload)
