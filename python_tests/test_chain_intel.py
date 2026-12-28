@@ -325,3 +325,23 @@ def test_risk_signal_reference_includes_decoded_event_name():
 
     assert signal.source_event["event_name"] == "Upgraded"
     assert signal.source_event["block_number"] == block.number
+
+
+
+def test_repeated_block_can_accept_new_log_without_replaying_existing_logs():
+    monitor = ChainIntelMonitor()
+    block = header(1, 0x10, 0x00)
+    first = event(block, log_index=0, event_name="OwnershipTransferred")
+    later = event(block, log_index=1, event_name="Upgraded")
+
+    initial = monitor.ingest_block(block, [first], now=block.timestamp + 1)
+    repeated = monitor.ingest_block(
+        block, [first, later], now=block.timestamp + 2
+    )
+
+    assert initial.accepted_events == 1
+    assert repeated.accepted_events == 1
+    assert repeated.duplicate_events == 1
+    assert len(repeated.signals) == 1
+    assert repeated.signals[0].rule_id == "CHAIN-IMPLEMENTATION-UPGRADED"
+    assert len(monitor.canonical_events) == 2
