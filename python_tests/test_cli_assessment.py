@@ -213,6 +213,7 @@ def test_cli_can_select_fail_closed_sandboxed_robustness_adapter(tmp_path, monke
         "--output-dir", str(tmp_path / "report"),
         "--sandbox-model-robustness",
         "--sandbox-python", "/usr/bin/python3",
+        "--sandbox-package-root", "/opt/python-runtime/site-packages/aegischain",
         "--sandbox-runtime-root", "/usr",
         "--sandbox-runtime-root", "/opt/python-runtime",
     ])
@@ -221,7 +222,8 @@ def test_cli_can_select_fail_closed_sandboxed_robustness_adapter(tmp_path, monke
     capsys.readouterr()
     selected = next(item for item in captured["adapters"] if item.domain == "data_science_ml" and item.name == "model-robustness")
     assert isinstance(selected, SandboxedJSONAdapter)
-    assert selected.command == ("/usr/bin/python3", "-m", "aegischain.sandbox_worker")
+    assert selected.command[:2] == ("/usr/bin/python3", "-c")
+    assert "aegischain.sandbox_worker" in selected.command[2]
     assert selected.runtime_roots == ("/usr", "/opt/python-runtime")
 
 
