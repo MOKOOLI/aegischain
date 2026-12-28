@@ -55,6 +55,7 @@ class ModelEvaluationAdapter(SecurityAdapter):
                 adapter_version=self.version,
                 domain=self.domain,
                 status=status,
+                evidence_artifacts=(path.relative_to(context.workspace_root).as_posix(),) if eligible else (),
                 limitations=(
                     "Expected one local CSV with y_true and y_score columns; no eligible evaluation dataset was found.",
                     "No model training, threshold optimization, data splitting, or deployment is performed.",
@@ -116,6 +117,7 @@ class ModelEvaluationAdapter(SecurityAdapter):
             adapter_version=self.version,
             domain=self.domain,
             status=status,
+            evidence_artifacts=(path.relative_to(context.workspace_root).as_posix(),),
             limitations=tuple(limitations),
             execution_metadata={
                 "mode": "local_binary_model_evaluation",
