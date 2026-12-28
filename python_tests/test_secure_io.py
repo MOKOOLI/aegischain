@@ -2,7 +2,12 @@ import os
 
 import pytest
 
-from aegischain.secure_io import SecureIOError, read_regular_file_nofollow, read_workspace_file
+from aegischain.secure_io import (
+    SecureIOError,
+    read_regular_file_nofollow,
+    read_workspace_file,
+    write_regular_file_exclusive_nofollow,
+)
 
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="requires POSIX O_NOFOLLOW and dir_fd")
@@ -91,3 +96,32 @@ def test_rejects_parent_directory_traversal(tmp_path):
     (tmp_path / "outside.txt").write_text("secret", encoding="utf-8")
     with pytest.raises(SecureIOError, match="parent traversal"):
         read_workspace_file("../outside.txt", root, max_bytes=100)
+
+
+def test_exclusive_writer_creates_owner_only_file_and_refuses_overwrite(tmp_path):
+    destination = tmp_path / "signature.json"
+    write_regular_file_exclusive_nofollow(destination, b"signature")
+    assert destination.read_bytes() == b"signature"
+    assert destination.stat().st_mode & 0o777 == 0o600
+    with pytest.raises(SecureIOError, match="exists"):
+        write_regular_file_exclusive_nofollow(destination, b"replacement")
+    assert destination.read_bytes() == b"signature"
+
+
+def test_exclusive_writer_refuses_symlink_destination(tmp_path):
+    target = tmp_path / "target.txt"
+    target.write_text("unchanged", encoding="utf-8")
+    link = tmp_path / "signature.json"
+    link.symlink_to(target)
+    with pytest.raises(SecureIOError):
+        write_regular_file_exclusive_nofollow(link, b"attacker")
+    assert target.read_text(encoding="utf-8") == "unchanged"
+
+
+def test_exclusive_writer_refuses_symlinked_parent(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "alias"
+    link.symlink_to(real, target_is_directory=True)
+    with pytest.raises(SecureIOError, match="symlink"):
+        write_regular_file_exclusive_nofollow(link / "signature.json", b"data")
