@@ -30,6 +30,10 @@ _METADATA_ALLOWLIST = frozenset({
     "evaluation_status", "evaluation_dataset_count", "evaluation_samples", "evaluation_threshold",
     "evaluation_precision", "evaluation_recall", "evaluation_specificity", "evaluation_f1",
     "evaluation_balanced_accuracy", "evaluation_roc_auc", "evaluation_brier_score",
+    "robustness_status", "robustness_dataset_count", "robustness_samples", "robustness_flip_count",
+    "robustness_flip_rate", "robustness_mean_score_shift", "robustness_max_score_shift",
+    "robustness_clean_accuracy", "robustness_perturbed_accuracy", "robustness_accuracy_delta",
+    "robustness_clean_auc", "robustness_perturbed_auc", "robustness_auc_delta",
 })
 _MAX_ARTIFACT_REFS = 100
 _MAX_ARTIFACT_REF_CHARS = 512
