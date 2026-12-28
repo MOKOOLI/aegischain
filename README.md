@@ -80,10 +80,14 @@ aegis validate-manifest --manifest examples/local-assessment.json
 aegis run-assessment --manifest examples/local-data-assessment.json --workspace-root . --output-dir build/data-report
 
 # Run local graph analytics over the synthetic edge-list example
-aegis run-assessment --manifest examples/local-graph-assessment.json --workspace-root . --output-dir build/graph-report\n\n# Run temporal graph activity analysis\naegis run-assessment --manifest examples/local-temporal-graph-assessment.json --workspace-root . --output-dir build/temporal-graph-report
+aegis run-assessment --manifest examples/local-graph-assessment.json --workspace-root . --output-dir build/graph-report
+
+# Run temporal graph activity analysis
+aegis run-assessment --manifest examples/local-temporal-graph-assessment.json --workspace-root . --output-dir build/temporal-graph-report
 
 # Render one report from normalized findings (no scanners are launched)
-aegis render-report --manifest examples/local-assessment.json --findings findings.json --output-dir build/aegis-report\naegis verify-evidence --manifest build/aegis-report/evidence-manifest.json
+aegis render-report --manifest examples/local-assessment.json --findings findings.json --output-dir build/aegis-report
+aegis verify-evidence --manifest build/aegis-report/evidence-manifest.json
 ```
 
 AegisChain is designed around one coordinated assessment and one evidence-linked report across EVM/blockchain, AI/agents, AppSec/API, cloud/container, supply chain, cryptography, data science/ML, data governance, and operational resilience. See [Data Intelligence](docs/DATA_INTELLIGENCE.md), [Graph Intelligence](docs/GRAPH_INTELLIGENCE.md), [Model Evaluation](docs/MODEL_EVALUATION.md), [Model Card Template](docs/MODEL_CARD_TEMPLATE.md), and [Career Portfolio Guide](docs/CAREER_PORTFOLIO.md) for the analytics engines and portfolio walkthrough. See [the Unified Assessment Model](docs/UNIFIED_ASSESSMENT_MODEL.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [evidence provenance and linked integrity verification](docs/EVIDENCE_PROVENANCE.md), [sandboxed model robustness](docs/SANDBOXED_MODEL_ROBUSTNESS.md), [sandboxed model evaluation](docs/SANDBOXED_MODEL_EVALUATION.md), [AI/agent security](docs/AI_AGENT_SECURITY.md), and [security policy](SECURITY.md).
