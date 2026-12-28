@@ -2,7 +2,7 @@
 
 ## Scope
 
-AegisChain's API security baseline is a bounded, local-only static analyzer for OpenAPI JSON (3.0/3.1 and Swagger 2.0 marker recognition) and JSON configuration files. It does not send requests, enumerate remote endpoints, resolve remote references, or execute application code.
+AegisChain's API security baseline is a bounded, local-only static analyzer for OpenAPI JSON (3.0/3.1), Swagger 2.0 JSON, and JSON configuration files. Swagger 2.0 transport schemes and query API-key definitions are checked. It does not send requests, enumerate remote endpoints, resolve remote references, or execute application code.
 
 ## Rules
 
