@@ -2,44 +2,53 @@
 
 ## Purpose
 
-Graph Intelligence connects the blockchain, data-science, software-supply-chain, and infrastructure domains through a common graph representation. A directed edge list can represent wallet interactions, contract calls, package dependencies, service dependencies, or agent/tool relationships.
+Graph Intelligence connects blockchain, data-science, software-supply-chain, and infrastructure domains through a common graph representation. A directed edge list can represent wallet interactions, contract calls, package dependencies, service dependencies, or agent/tool relationships.
 
 ## Implemented capabilities
 
-- Bounded local CSV edge-list ingestion using \`source,target\` columns.
+- Bounded local CSV edge-list ingestion using `source,target` columns.
 - Directed in-degree and out-degree features.
 - Deterministic PageRank with fixed iteration and damping settings.
 - Weakly connected component analysis.
 - Duplicate-edge and self-loop signals.
 - Robust degree outlier scoring.
 - Optional local scikit-learn Isolation Forest over node structural features.
+- UTC hourly temporal activity-burst detection when an ISO-8601 `timestamp` column is present.
 - SHA-256 pseudonyms for node identifiers in findings.
 - Unified assessment and SARIF-compatible finding output.
 
-## Example
+## Example: static graph
 
-\`\`\`bash
+```bash
 python -m pip install -e ".[dev,ml]"
 aegis validate-manifest --manifest examples/local-graph-assessment.json
 aegis run-assessment --manifest examples/local-graph-assessment.json --workspace-root . --output-dir build/graph-report
-\`\`\`
+```
 
-The example edge list is synthetic and located at \`examples/datasets/synthetic-network.edges.csv\`. Directory discovery currently selects files ending in \`.edges.csv\`.
+## Example: temporal graph
+
+```bash
+aegis validate-manifest --manifest examples/local-temporal-graph-assessment.json
+aegis run-assessment --manifest examples/local-temporal-graph-assessment.json --workspace-root . --output-dir build/temporal-graph-report
+```
+
+The temporal fixture is synthetic and located at `examples/datasets/synthetic-temporal-network.edges.csv`. Its timestamp column must contain ISO-8601 timestamps with explicit timezone offsets. The detector compares the latest UTC hourly bucket with the three preceding hourly buckets and requires a minimum burst threshold. It is an interpretable baseline, not a trained temporal model.
 
 ## Interpretation and limitations
 
 - A graph is only as reliable as its entity resolution and edge-ingestion process.
 - High centrality or unusual degree does not establish malicious intent; exchanges, routers, gateways, and shared services can be legitimate hubs.
 - PageRank and component counts describe the supplied snapshot, not consensus truth or temporal causality.
+- Temporal bursts can reflect scheduled jobs, ingestion artifacts, or legitimate operational changes.
 - The current implementation does not connect to public blockchain RPC endpoints, graph databases, network captures, or production telemetry.
-- No graph neural network, community detection, temporal graph learning, supervised classifier, or automatic blocking is implemented.
+- No graph neural network, community detection, supervised classifier, or automatic blocking is implemented.
 - Node identifiers are pseudonymized in findings; the original CSV remains local.
-- All findings remain unverified and require human/domain review.
+- All findings are unverified and require human/domain review.
 
 ## Planned extensions
 
-1. Temporal graph windows and transaction burst features.
+1. Temporal graph windows with richer time-series features and change-point analysis.
 2. Community detection and bridge-node analysis.
-3. Cross-domain graph joins for contracts, dependencies, cloud services, and AI tools.
+3. Cross-domain joins for chain, dependency, service, and agent graphs.
 4. Graph neural network research with explainability and leakage-resistant evaluation.
 5. Reorg-aware graph provenance for blockchain event datasets.
