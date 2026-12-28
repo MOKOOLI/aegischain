@@ -37,7 +37,7 @@ The optional scikit-learn dependency is pinned in \`pyproject.toml\`. Without it
     "scope_description": "Locally owned synthetic or explicitly authorized CSV datasets"
   },
   "targets": [
-    {"kind": "repository", "path": "datasets"}
+    {"kind": "repository", "path": "examples/datasets"}
   ],
   "modules": {
     "data_science_ml": true
