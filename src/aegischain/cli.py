@@ -35,7 +35,7 @@ def main() -> int:
     run.add_argument("--source-commit", help="optional full Git commit SHA to bind into the evidence manifest")
     run.add_argument("--sandbox-model-robustness", action="store_true", help="run model-robustness in the Linux bubblewrap sandbox; no in-process fallback")
     run.add_argument("--sandbox-python", help="absolute Python executable visible inside the sandbox")
-    run.add_argument("--sandbox-package-root", help="absolute installed AegisChain package directory visible inside the sandbox")
+    run.add_argument("--sandbox-package-root", help="absolute directory containing the installed aegischain package")
     run.add_argument("--sandbox-runtime-root", action="append", default=[], help="read-only runtime directory; repeat for each required non-overlapping root")
     run.add_argument("--sandbox-bwrap", help="optional absolute bubblewrap executable path")
     args = parser.parse_args()
