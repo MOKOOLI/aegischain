@@ -37,7 +37,7 @@ No RPC provider, wallet, signing key, external scanning, or transaction submissi
 - `services/api`: optional FastAPI interface.
 - `apps/console`: optional web console.
 
-These are architectural directions unless a corresponding implementation, tests, and CI evidence are linked. The first local CSV data-intelligence and directed graph-intelligence adapters, including optional UTC temporal burst analysis, are implemented in `src/aegischain/data_intelligence.py` and `src/aegischain/graph_intelligence.py`.
+These are architectural directions unless a corresponding implementation, tests, and CI evidence are linked. The local CSV data-intelligence and directed graph-intelligence adapters, including optional UTC temporal burst analysis, are implemented in `src/aegischain/data_intelligence.py` and `src/aegischain/graph_intelligence.py`. Both can now be explicitly selected for the opt-in Bubblewrap JSON worker; graph CSV ingestion uses descriptor-relative no-follow workspace reads.
 
 ## Finding schema and Slither adapter
 
@@ -87,3 +87,15 @@ depth. It can identify structural breaks, gaps, and possible reorganization
 boundaries in supplied snapshots. It does not contact RPC providers, verify
 provider identity, establish consensus, prove canonical-chain status, or claim
 protocol-level finality. See [CHAIN_INTEGRITY.md](CHAIN_INTEGRITY.md).
+
+
+## Specialist isolation status
+
+Four built-in specialists can be selected independently for opt-in Bubblewrap
+execution: data intelligence, graph intelligence, model evaluation, and model
+robustness. The worker revalidates the manifest and target scope and allowlists
+only those named implementations. The parent validates bounded normalized
+responses and keeps all child findings unverified. Any unselected specialist
+continues to execute in-process as trusted code; the full orchestrator is not
+sandboxed. See [ADAPTER_SANDBOX.md](ADAPTER_SANDBOX.md) and
+[SANDBOXED_DATA_GRAPH_INTELLIGENCE.md](SANDBOXED_DATA_GRAPH_INTELLIGENCE.md).
