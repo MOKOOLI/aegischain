@@ -1,0 +1,77 @@
+# AegisChain
+
+**AI-Native Cybersecurity & Blockchain Intelligence Platform**
+
+*Detect. Verify. Explain. Secure.*
+
+AegisChain is an open-source, evidence-first security engineering platform. Its initial focus is reproducible smart-contract security analysis in isolated local environments. The architecture is designed to grow into Web3 threat intelligence, AI/LLM security, application and cloud security, and cryptographic agility.
+
+> **Current status:** Foundation / early development. Features are implemented only when code, tests, and reproducible evidence exist. No production-readiness claim is made.
+
+## Security domains
+
+| Domain | Planned capabilities | Status |
+|---|---|---|
+| Smart contract security | Solidity analysis, exploit reproduction, remediation regression tests | Initial lab |
+| Blockchain intelligence | Event monitoring, privileged-role changes, transaction-risk signals | Planned |
+| DeFi and cross-chain | Oracle assumptions, bridge message validation, replay and validator risks | Planned |
+| AI and LLM security | Prompt-injection testing, RAG boundaries, agent/tool authorization | Planned |
+| Application and cloud security | API, container, Kubernetes, CI/CD and supply-chain checks | Planned |
+| Cryptographic agility | Algorithm inventory and post-quantum migration readiness | Research/planned |
+
+## Engineering principles
+
+- **Evidence before severity:** every finding should include location, tool/version, reproducible steps, and validation status.
+- **Human-reviewed AI:** AI-generated hypotheses are never automatically treated as confirmed vulnerabilities.
+- **Safe by default:** local-only vulnerable fixtures; no unauthorized scanning, exploitation, or transaction submission.
+- **Reproducibility:** record commit SHA, tool versions, test command, and artifacts.
+- **No secrets:** never commit private keys, seed phrases, tokens, credentials, or production data.
+- **Modular architecture:** domain-specific analyzers share a common finding and evidence model.
+
+## Initial smart-contract lab
+
+The first milestone will include:
+- A deliberately vulnerable vault fixture for local testing only.
+- A corrected vault using checks-effects-interactions.
+- A Foundry regression test demonstrating the reentrancy failure and secure behavior.
+- CI that runs the tests and repository hygiene checks.
+
+**Never deploy the vulnerable fixture to a public or production network.**
+
+## Repository layout
+
+```text
+contracts/
+  vulnerable/
+  secure/
+test/
+docs/
+.github/workflows/
+```
+
+Additional analyzers and services will be introduced only when their interfaces, threat models, and tests are ready.
+
+## Quick start
+
+Requirements: Foundry (Forge/Anvil) and Git.
+
+```bash
+git clone https://github.com/MOKOOLI/aegischain.git
+cd aegischain
+forge install
+forge test -vvv
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), and [SECURITY.md](SECURITY.md).
+
+## Responsible use
+
+Use the lab only on systems and contracts you own or are explicitly authorized to assess. Read [SECURITY.md](SECURITY.md) before reporting a vulnerability.
+
+## Roadmap
+
+See [docs/ROADMAP.md](docs/ROADMAP.md). Roadmap items are intentions, not claims of existing functionality.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
