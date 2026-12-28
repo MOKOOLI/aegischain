@@ -200,5 +200,4 @@ contract EvmSecurityFixturesTest {
         vm.expectRevert(EIP712NonceLedger.InvalidSignature.selector);
         ledger.execute(recipient, amount, deadline, v, r, s);
     }
-
 }
