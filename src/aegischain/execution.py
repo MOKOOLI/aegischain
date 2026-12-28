@@ -13,8 +13,8 @@ from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
 import hashlib
 import json
-from pathlib import Path
 import shutil
+from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from .adapter import AdapterContext, AdapterResult, AdapterStatus, SecurityAdapter
