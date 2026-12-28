@@ -386,3 +386,53 @@ def test_cross_domain_correlation_binds_only_full_commit_ids():
     assert len(unbound) == 1
     assert unbound[0]["source_commit"] is None
     assert unbound[0]["source_commit_binding"] == "unbound"
+
+
+
+def test_cross_domain_correlation_applies_group_and_fingerprint_bounds():
+    from dataclasses import replace
+
+    executions = (
+        AdapterExecution(
+            domain="web_api_appsec",
+            adapter_name="api-scanner",
+            adapter_version="1.0",
+            status=AdapterStatus.COMPLETED,
+        ),
+        AdapterExecution(
+            domain="cloud_container",
+            adapter_name="container-scanner",
+            adapter_version="1.0",
+            status=AdapterStatus.COMPLETED,
+        ),
+    )
+    findings = []
+    for index in range(60):
+        findings.append(replace(
+            sample_finding("api-scanner"),
+            fingerprint=f"api-fingerprint-{index:03d}",
+        ))
+        findings.append(replace(
+            sample_finding("container-scanner"),
+            fingerprint=f"container-fingerprint-{index:03d}",
+        ))
+    one_group = correlate_cross_domain_findings(executions, findings)
+    assert len(one_group) == 1
+    assert one_group[0]["finding_count"] == 120
+    assert len(one_group[0]["finding_fingerprints"]) == 50
+    assert one_group[0]["truncated"] is True
+
+    many_findings = []
+    for index in range(101):
+        many_findings.append(replace(
+            sample_finding("api-scanner"),
+            fingerprint=f"api-{index:03d}",
+            locations=(EvidenceLocation(source_file=f"src/module-{index:03d}.py"),),
+        ))
+        many_findings.append(replace(
+            sample_finding("container-scanner"),
+            fingerprint=f"container-{index:03d}",
+            locations=(EvidenceLocation(source_file=f"src/module-{index:03d}.py"),),
+        ))
+    many_groups = correlate_cross_domain_findings(executions, many_findings)
+    assert len(many_groups) == 100
