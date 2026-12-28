@@ -79,6 +79,17 @@ def _runtime_mounts(runtime_roots: Sequence[str | Path]) -> tuple[Path, ...]:
     if not runtime_roots:
         raise SandboxError("at least one explicit read-only runtime mount is required")
     roots = tuple(sorted({_real_directory(item, "runtime mount") for item in runtime_roots}))
+    sensitive = {
+        Path("/etc"), Path("/run"), Path("/var/run"), Path("/proc"),
+        Path("/sys"), Path("/dev"), Path("/var/lib/docker"),
+        Path("/var/lib/containerd"),
+    }
+    home = Path.home().resolve()
+    for root in roots:
+        if root == Path("/") or root == home or root in home.parents:
+            raise SandboxError("runtime mount would expose the host root or home directory")
+        if any(root == item or root in item.parents for item in sensitive):
+            raise SandboxError("runtime mount would expose sensitive host state")
     for index, root in enumerate(roots):
         for other in roots[index + 1:]:
             if root in other.parents or other in root.parents:
@@ -137,6 +148,12 @@ def build_bubblewrap_argv(
     ]
     for root in mounts:
         argv.extend(["--ro-bind", str(root), str(root)])
+    # Common FHS compatibility aliases for a mounted /usr runtime. These are
+    # created only inside the empty sandbox root and never alter the host.
+    if Path("/usr") in mounts:
+        for alias, target in (("/bin", "usr/bin"), ("/lib", "usr/lib"), ("/lib64", "usr/lib64")):
+            if alias not in {str(root) for root in mounts} and (Path("/usr") / target.removeprefix("usr/")).exists():
+                argv.extend(["--symlink", target, alias])
     argv.extend([
         "--dir", "/workspace",
         "--ro-bind", str(workspace), "/workspace",
