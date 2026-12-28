@@ -15,6 +15,7 @@ import statistics
 
 from .adapter import AdapterContext, AdapterResult, AdapterStatus, SecurityAdapter
 from .finding import EvidenceLocation, Finding, stable_fingerprint
+from .secure_io import SecureIOError, read_workspace_file
 
 MAX_DATASET_BYTES = 5 * 1024 * 1024
 MAX_DATASETS = 20
@@ -39,18 +40,21 @@ class Dataset:
     rows: tuple[dict[str, str], ...]
 
 
-def _read_csv(path: Path) -> Dataset:
-    if path.is_symlink() or not path.is_file():
+def _read_csv(path: Path, *, workspace_root: Path | None = None) -> Dataset:
+    if workspace_root is None and (path.is_symlink() or not path.is_file()):
         raise DatasetInputError("dataset is not a regular file")
     try:
-        if path.stat().st_size > MAX_DATASET_BYTES:
-            raise DatasetInputError("dataset exceeds byte limit")
-        raw = path.read_bytes()
-        if len(raw) > MAX_DATASET_BYTES:
-            raise DatasetInputError("dataset exceeds byte limit")
+        if workspace_root is None:
+            if path.stat().st_size > MAX_DATASET_BYTES:
+                raise DatasetInputError("dataset exceeds byte limit")
+            raw = path.read_bytes()
+            if len(raw) > MAX_DATASET_BYTES:
+                raise DatasetInputError("dataset exceeds byte limit")
+        else:
+            raw = read_workspace_file(path, workspace_root, max_bytes=MAX_DATASET_BYTES)
         text = raw.decode("utf-8-sig")
-    except (OSError, UnicodeError):
-        raise DatasetInputError("dataset cannot be read as bounded UTF-8") from None
+    except (OSError, UnicodeError, SecureIOError):
+        raise DatasetInputError("dataset cannot be read as bounded UTF-8 without following symlinks") from None
     try:
         reader = csv.DictReader(io.StringIO(text, newline=""))
         headers = reader.fieldnames
@@ -337,7 +341,7 @@ class DataIntelligenceAdapter(SecurityAdapter):
         methods: set[str] = set()
         for path in sorted(candidates)[:MAX_DATASETS]:
             try:
-                dataset = _read_csv(path)
+                dataset = _read_csv(path, workspace_root=context.workspace_root)
                 rows_analyzed += len(dataset.rows)
                 feature_count += len(_numeric_columns(dataset))
                 dataset_findings = analyze_dataset(dataset, context.workspace_root, methods)
