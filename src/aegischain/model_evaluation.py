@@ -32,7 +32,7 @@ class BinaryEvaluation:
     roc_auc: float | None
     brier_score: float
 
-    def to_dict(self) -> dict[str, int | float | None]:
+    def to_dict(self) -> dict[str, object]:
         return {
             "sample_count": self.sample_count,
             "positive_count": self.positive_count,
