@@ -150,3 +150,22 @@ def test_cli_rejects_duplicate_and_unknown_chain_snapshot_fields(tmp_path, monke
     path.write_text(json.dumps({"chain_id": 1, "headers": [], "rpc_url": "https://example.invalid"}), encoding="utf-8")
     assert cli_main() == 2
     assert json.loads(capsys.readouterr().out)["snapshot_status"] == "invalid"
+
+
+
+def test_partial_or_broken_current_snapshot_does_not_claim_confirmed_reorg():
+    previous = [
+        _block(10, "a", "0"),
+        _block(11, "b", "a"),
+        _block(12, "c", "b"),
+    ]
+    partial = [
+        _block(10, "a", "0"),
+        _block(12, "d", "b"),
+    ]
+    result = audit_chain_snapshot(
+        1, partial, previous_chain_id=1, previous_headers=previous
+    )
+    assert result["snapshot_status"] == "partial"
+    assert result["reorg_detected"] is False
+    assert result["reorg_start_height"] is None
