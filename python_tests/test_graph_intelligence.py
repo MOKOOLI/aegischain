@@ -126,7 +126,7 @@ def test_temporal_burst_detection_uses_utc_hourly_baseline_and_pseudonyms(tmp_pa
         rows.append(f"hot,baseline-{hour},2026-12-28T{hour:02d}:10:00+00:00")
     for index in range(8):
         rows.append(f"hot,recent-{index},2026-12-28T13:15:00+00:00")
-    path.write_text("\\n".join(rows) + "\\n", encoding="utf-8")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
 
     findings = _temporal_burst_findings(path, tmp_path)
     bursts = [item for item in findings if item.rule_id == "GRAPH-TEMPORAL-ACTIVITY-BURST"]
@@ -149,7 +149,7 @@ def test_temporal_analysis_rejects_timezone_naive_timestamps(tmp_path):
 
     path = tmp_path / "naive.edges.csv"
     path.write_text(
-        "source,target,timestamp\\na,b,2026-12-28T13:15:00\\n",
+        "source,target,timestamp\na,b,2026-12-28T13:15:00\n",
         encoding="utf-8",
     )
     with pytest.raises(GraphInputError, match="timezone"):
@@ -160,6 +160,6 @@ def test_temporal_analysis_rejects_malformed_timestamps(tmp_path):
     from aegischain.graph_intelligence import _temporal_burst_findings
 
     path = tmp_path / "bad-time.edges.csv"
-    path.write_text("source,target,timestamp\\na,b,not-a-time\\n", encoding="utf-8")
+    path.write_text("source,target,timestamp\na,b,not-a-time\n", encoding="utf-8")
     with pytest.raises(GraphInputError, match="invalid ISO-8601"):
         _temporal_burst_findings(path, tmp_path)
