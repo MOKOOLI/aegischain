@@ -1,0 +1,116 @@
+import csv
+import json
+
+import pytest
+
+from aegischain.adapter import AdapterContext, AdapterStatus
+from aegischain.graph_intelligence import (
+    GraphInputError,
+    GraphIntelligenceAdapter,
+    _graph_features,
+    _read_edge_list,
+)
+
+
+def write_edges(path, rows):
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["source", "target"])
+        writer.writerows(rows)
+    return path
+
+
+def graph_manifest():
+    return {
+        "schema_version": "1.0",
+        "assessment_id": "graph-intelligence-test",
+        "authorization": {
+            "authorized": True,
+            "scope_description": "Owned local synthetic graph fixtures",
+        },
+        "targets": [{"kind": "repository", "path": "."}],
+        "modules": {"graph_intelligence": True},
+    }
+
+
+def test_graph_features_are_deterministic_and_count_weak_components():
+    edges = [
+        ("a", "b", 2),
+        ("a", "c", 3),
+        ("b", "c", 4),
+        ("c", "a", 5),
+        ("x", "y", 6),
+    ]
+    first = _graph_features(edges)
+    second = _graph_features(edges)
+    assert first == second
+    features, components = first
+    assert components == 2
+    assert features["a"][1] == 2
+    assert features["c"][0] == 2
+
+
+def test_edge_parser_counts_duplicate_edges_and_self_loops(tmp_path):
+    path = write_edges(tmp_path / "network.edges.csv", [
+        ["alice", "bob"],
+        ["alice", "bob"],
+        ["carol", "carol"],
+    ])
+    edges, duplicates, self_loops = _read_edge_list(path)
+    assert len(edges) == 3
+    assert duplicates == 1
+    assert self_loops == 1
+
+
+def test_edge_parser_rejects_missing_required_columns(tmp_path):
+    path = tmp_path / "invalid.edges.csv"
+    path.write_text("from,to\na,b\n", encoding="utf-8")
+    with pytest.raises(GraphInputError, match="source and target"):
+        _read_edge_list(path)
+
+
+def test_adapter_detects_hub_and_pseudonymizes_node_identifiers(tmp_path):
+    rows = [[ "hub", f"leaf-{index}" ] for index in range(24)]
+    for index in range(24):
+        rows.append([f"leaf-{index}", f"peer-{index}"])
+    write_edges(tmp_path / "network.edges.csv", rows)
+    context = AdapterContext.from_manifest(graph_manifest(), tmp_path)
+    result = GraphIntelligenceAdapter().execute(context)
+
+    assert result.status is AdapterStatus.COMPLETED
+    assert result.execution_metadata["nodes_analyzed"] == "49"
+    assert result.execution_metadata["edges_analyzed"] == "48"
+    assert any(item.rule_id == "GRAPH-HIGH-DEGREE-ANOMALY" for item in result.findings)
+    serialized = json.dumps([item.to_dict() for item in result.findings])
+    assert '"hub"' not in serialized
+    assert "sha256:" in serialized
+    assert all(item.verification == "unverified" for item in result.findings)
+
+
+def test_node_findings_have_distinct_stable_fingerprints(tmp_path):
+    rows = [[ "hub-a", f"a-{index}" ] for index in range(20)]
+    rows += [[ "hub-b", f"b-{index}" ] for index in range(18)]
+    rows += [[ f"leaf-{index}", f"peer-{index}" ] for index in range(20)]
+    path = write_edges(tmp_path / "two-hubs.edges.csv", rows)
+    edges, duplicates, loops = _read_edge_list(path)
+    from aegischain.graph_intelligence import analyze_graph
+
+    findings = analyze_graph(path, tmp_path, edges, duplicates, loops)
+    hub_findings = [item for item in findings if item.rule_id == "GRAPH-HIGH-DEGREE-ANOMALY"]
+    assert len(hub_findings) >= 2
+    assert len({item.fingerprint for item in hub_findings}) == len(hub_findings)
+
+
+def test_adapter_skips_when_no_edge_list_exists(tmp_path):
+    (tmp_path / "ordinary.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+    context = AdapterContext.from_manifest(graph_manifest(), tmp_path)
+    result = GraphIntelligenceAdapter().execute(context)
+    assert result.status is AdapterStatus.SKIPPED
+
+
+def test_adapter_reports_partial_for_malformed_edge_list(tmp_path):
+    (tmp_path / "broken.edges.csv").write_text("source,target\n,missing\n", encoding="utf-8")
+    context = AdapterContext.from_manifest(graph_manifest(), tmp_path)
+    result = GraphIntelligenceAdapter().execute(context)
+    assert result.status is AdapterStatus.PARTIAL
+    assert any("malformed" in item for item in result.limitations)
