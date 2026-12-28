@@ -1,6 +1,6 @@
 # Cross-domain finding correlation
 
-AegisChain can emit `cross_domain_correlations` in the unified assessment JSON.
+AegisChain emits `cross_domain_correlations` in the unified assessment JSON and summarizes them in the Markdown report.
 The first correlation rule is intentionally narrow: findings from at least two
 distinct adapter domains must reference the same normalized, workspace-relative
 source file.
