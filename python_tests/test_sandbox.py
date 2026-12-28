@@ -227,3 +227,43 @@ def test_rejects_oversized_protocol_stdin(tmp_path):
             bwrap_path=bwrap,
             stdin_bytes=b"x" * 1025,
         )
+
+
+def test_rejects_runtime_mount_nested_inside_home(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    home = tmp_path / "home"
+    nested = home / ".config"
+    nested.mkdir(parents=True)
+    runtime = nested / "runtime"
+    runtime.mkdir()
+    executable = runtime / "tool"
+    executable.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    executable.chmod(0o755)
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    bwrap = tmp_path / "bwrap"
+    bwrap.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    bwrap.chmod(0o755)
+    monkeypatch.setattr(Path, "home", lambda: home)
+    with pytest.raises(SandboxError, match="host root or home"):
+        build_bubblewrap_argv(
+            bwrap_path=bwrap,
+            command=[str(executable)],
+            workspace_root=workspace,
+            runtime_roots=[runtime],
+        )
+
+
+def test_rejects_runtime_mount_nested_inside_etc(tmp_path):
+    _, executable, workspace, bwrap = setup_paths(tmp_path)
+    # /etc/ssl/certs is a typical credential/trust configuration subtree.
+    candidate = Path("/etc/ssl")
+    if candidate.is_dir() and not candidate.is_symlink():
+        with pytest.raises(SandboxError, match="sensitive host state"):
+            build_bubblewrap_argv(
+                bwrap_path=bwrap,
+                command=[str(executable)],
+                workspace_root=workspace,
+                runtime_roots=[candidate],
+            )
