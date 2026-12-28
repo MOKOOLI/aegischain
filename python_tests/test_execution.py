@@ -183,7 +183,15 @@ def test_execution_metadata_is_allowlisted_and_bounded(tmp_path):
     )
     result = run_assessment(manifest(), tmp_path, [adapter])
     metadata = result.to_dict()["executions"][0]["execution_metadata"]
-    assert metadata == {"files_considered": "12", "mode": "local_static_only"}
+    assert metadata["files_considered"] == "12"
+    assert metadata["mode"] == "in_process_trusted"
+    assert metadata["network"] == "not_enforced"
+    assert metadata["execution_boundary"] == "in_process_trusted"
+    assert metadata["isolation_status"] == "not_isolated"
+    assert len(metadata["invocation_digest"]) == 64
+    assert "secret_token" not in metadata
+    assert "rpc_url" not in metadata
+    assert "long_value" not in metadata
 
 
 def test_write_assessment_result_creates_three_deterministic_artifacts(tmp_path):
@@ -469,3 +477,101 @@ def test_cross_domain_correlation_preserves_fingerprint_collisions_across_domain
     assert len(result) == 1
     assert result[0]["finding_count"] == 2
     assert result[0]["finding_fingerprints"] == ["same-fingerprint", "same-fingerprint"]
+
+
+def test_parent_attests_successful_bubblewrap_execution_and_runtime_config_digest(tmp_path, monkeypatch):
+    from aegischain.sandbox_adapter import SandboxedJSONAdapter
+    from aegischain.sandbox import SandboxResult
+    from aegischain import sandbox_adapter
+
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    executable = runtime / "python"
+    executable.write_text("fixture", encoding="utf-8")
+    executable.chmod(0o755)
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    adapter = SandboxedJSONAdapter(
+        name="sandbox-fixture",
+        version="1.0",
+        domain="web_api_appsec",
+        supported_target_kinds=frozenset({"repository"}),
+        command=(str(executable), "-c", "worker"),
+        runtime_roots=(runtime,),
+    )
+    monkeypatch.setattr(
+        sandbox_adapter,
+        "run_sandboxed",
+        lambda *args, **kwargs: SandboxResult(
+            0,
+            json.dumps({
+                "protocol_version": "1.0",
+                "status": "completed",
+                "findings": [],
+                "evidence_artifacts": [],
+                "limitations": [],
+                "execution_metadata": {
+                    "mode": "child-spoofed",
+                    "network": "enabled",
+                    "secret": "must-not-appear",
+                },
+            }),
+            "",
+            0.01,
+            False,
+            False,
+        ),
+    )
+    result = run_assessment(manifest(), workspace, [adapter])
+    metadata = result.to_dict()["executions"][0]["execution_metadata"]
+    assert metadata["mode"] == "bubblewrap"
+    assert metadata["network"] == "disabled"
+    assert metadata["execution_boundary"] == "bubblewrap"
+    assert metadata["isolation_status"] == "established"
+    assert len(metadata["invocation_digest"]) == 64
+    assert len(metadata["runtime_config_digest"]) == 64
+    assert "secret" not in metadata
+
+
+def test_parent_marks_unavailable_bubblewrap_as_failed_closed(tmp_path, monkeypatch):
+    from aegischain.sandbox_adapter import SandboxedJSONAdapter
+    from aegischain.sandbox import SandboxError
+    from aegischain import sandbox_adapter
+
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    executable = runtime / "python"
+    executable.write_text("fixture", encoding="utf-8")
+    executable.chmod(0o755)
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    adapter = SandboxedJSONAdapter(
+        name="sandbox-fixture",
+        version="1.0",
+        domain="web_api_appsec",
+        supported_target_kinds=frozenset({"repository"}),
+        command=(str(executable), "-c", "worker"),
+        runtime_roots=(runtime,),
+    )
+    monkeypatch.setattr(
+        sandbox_adapter,
+        "run_sandboxed",
+        lambda *args, **kwargs: (_ for _ in ()).throw(SandboxError("host detail")),
+    )
+    result = run_assessment(manifest(), workspace, [adapter])
+    metadata = result.to_dict()["executions"][0]["execution_metadata"]
+    assert result.executions[0].status is AdapterStatus.FAILED
+    assert metadata["mode"] == "bubblewrap_failed_closed"
+    assert metadata["network"] == "not_established"
+    assert metadata["execution_boundary"] == "bubblewrap"
+    assert metadata["isolation_status"] == "failed_closed"
+    assert len(metadata["runtime_config_digest"]) == 64
+    assert "host detail" not in json.dumps(result.to_dict())
+
+
+def test_parent_invocation_digest_is_deterministic_for_same_scope(tmp_path):
+    first = run_assessment(manifest(), tmp_path, [FixtureAdapter("stable")])
+    second = run_assessment(manifest(), tmp_path, [FixtureAdapter("stable")])
+    first_metadata = first.to_dict()["executions"][0]["execution_metadata"]
+    second_metadata = second.to_dict()["executions"][0]["execution_metadata"]
+    assert first_metadata["invocation_digest"] == second_metadata["invocation_digest"]
