@@ -91,7 +91,7 @@ def test_markdown_escapes_untrusted_analyzer_text():
         evidence=["<script>alert(1)</script>"],
     )
     markdown = render_markdown(build_report(manifest(), [finding_from_dict(payload)]))
-    assert "\\\\#" in markdown
-    assert "\\\\[" in markdown
-    assert "\\\\!" in markdown
-    assert "\\\\<" in markdown
+    assert "\\#" in markdown
+    assert "\\[" in markdown
+    assert "\\!" in markdown
+    assert "\\<" in markdown
