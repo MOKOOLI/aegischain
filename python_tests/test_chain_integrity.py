@@ -1,4 +1,7 @@
+import json
 import pytest
+
+from aegischain.cli import main as cli_main
 
 from aegischain.chain_integrity import ChainSnapshotError, audit_chain_snapshot
 
@@ -112,3 +115,38 @@ def test_empty_snapshot_is_explicit_and_never_claims_finality():
     assert result["header_count"] == 0
     assert result["finalized_through"] is None
     assert result["provider_trust"] == "unverified"
+
+
+
+def test_cli_audits_local_chain_snapshot_and_returns_status_codes(tmp_path, monkeypatch, capsys):
+    snapshot = {
+        "chain_id": 1,
+        "required_confirmations": 1,
+        "provider_label": "local-fixture",
+        "headers": [
+            _block(10, "a", "0"),
+            _block(11, "b", "a"),
+        ],
+    }
+    path = tmp_path / "snapshot.json"
+    path.write_text(json.dumps(snapshot), encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["aegis", "audit-chain-snapshot", "--input", str(path)])
+    assert cli_main() == 0
+    assert json.loads(capsys.readouterr().out)["snapshot_status"] == "consistent"
+
+    snapshot["headers"][1]["parent_hash"] = _hash("f")
+    path.write_text(json.dumps(snapshot), encoding="utf-8")
+    assert cli_main() == 2
+    assert json.loads(capsys.readouterr().out)["snapshot_status"] == "invalid"
+
+
+def test_cli_rejects_duplicate_and_unknown_chain_snapshot_fields(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "snapshot.json"
+    path.write_text('{"chain_id":1,"chain_id":2,"headers":[]}', encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["aegis", "audit-chain-snapshot", "--input", str(path)])
+    assert cli_main() == 2
+    assert json.loads(capsys.readouterr().out)["snapshot_status"] == "invalid"
+
+    path.write_text(json.dumps({"chain_id": 1, "headers": [], "rpc_url": "https://example.invalid"}), encoding="utf-8")
+    assert cli_main() == 2
+    assert json.loads(capsys.readouterr().out)["snapshot_status"] == "invalid"
