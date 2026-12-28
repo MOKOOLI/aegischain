@@ -69,9 +69,8 @@ contract EvmSecurityFixturesTest {
         StorageCollisionProxy proxy = new StorageCollisionProxy(address(logic));
 
         vm.prank(ATTACKER);
-        (bool success,) = address(proxy).call(
-            abi.encodeWithSelector(UnprotectedProxyLogic.initialize.selector)
-        );
+        (bool success,) =
+            address(proxy).call(abi.encodeWithSelector(UnprotectedProxyLogic.initialize.selector));
         require(success, "unprotected initializer should be callable");
 
         assertEq(
@@ -83,10 +82,8 @@ contract EvmSecurityFixturesTest {
 
     function test_SecureProxyInitializesAtomicallyAndRejectsReinitialization() public {
         InitializableProxyLogic logic = new InitializableProxyLogic();
-        bytes memory initData =
-            abi.encodeCall(InitializableProxyLogic.initialize, (address(this)));
-        EIP1967Proxy proxy =
-            new EIP1967Proxy(address(logic), address(this), initData);
+        bytes memory initData = abi.encodeCall(InitializableProxyLogic.initialize, (address(this)));
+        EIP1967Proxy proxy = new EIP1967Proxy(address(logic), address(this), initData);
         InitializableProxyLogic proxiedLogic = InitializableProxyLogic(address(proxy));
 
         assertEq(proxiedLogic.owner(), address(this), "owner must be initialized atomically");
@@ -100,10 +97,8 @@ contract EvmSecurityFixturesTest {
     function test_SecureProxyRestrictsUpgradeAndPreservesCompatibleStorage() public {
         InitializableProxyLogic first = new InitializableProxyLogic();
         InitializableProxyLogic second = new InitializableProxyLogic();
-        bytes memory initData =
-            abi.encodeCall(InitializableProxyLogic.initialize, (address(this)));
-        EIP1967Proxy proxy =
-            new EIP1967Proxy(address(first), address(this), initData);
+        bytes memory initData = abi.encodeCall(InitializableProxyLogic.initialize, (address(this)));
+        EIP1967Proxy proxy = new EIP1967Proxy(address(first), address(this), initData);
         InitializableProxyLogic proxiedLogic = InitializableProxyLogic(address(proxy));
         proxiedLogic.setValue(77);
 
@@ -127,7 +122,9 @@ contract EvmSecurityFixturesTest {
         ledger.execute(recipient, amount, v, r, s);
         ledger.execute(recipient, amount, v, r, s);
 
-        assertEq(ledger.credits(recipient), amount * 2, "signature should replay in vulnerable fixture");
+        assertEq(
+            ledger.credits(recipient), amount * 2, "signature should replay in vulnerable fixture"
+        );
     }
 
     function test_SecureSignatureRejectsSameContractReplay() public {
