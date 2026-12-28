@@ -16,6 +16,7 @@ aegis = "aegischain.cli:main"
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
 ml = ["scikit-learn==1.7.2"]
+signatures = ["cryptography>=44,<47"]
 
 [tool.pytest.ini_options]
 testpaths = ["python_tests"]
