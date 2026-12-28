@@ -67,7 +67,7 @@ def test_symlink_artifact_is_not_followed(tmp_path):
     result = build_evidence_manifest("a", root, ["link.txt"])
 
     assert result["artifacts"][0]["status"] == "unavailable"
-    assert result["artifacts"][0]["sha256"] if False else True
+    assert "sha256" not in result["artifacts"][0]
 
 
 @pytest.mark.parametrize("ref", ["../outside", "/etc/passwd", "folder/../../secret"])
