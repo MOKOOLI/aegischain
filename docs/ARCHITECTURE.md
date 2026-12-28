@@ -27,7 +27,7 @@ No RPC provider, wallet, signing key, external scanning, or transaction submissi
 ## Future module boundaries
 
 - `modules/evm`: Solidity/EVM static and dynamic analysis.
-- `modules/chain-intel`: authorized, read-only event and transaction intelligence.
+- `modules/chain-intel`: authorized, read-only event and transaction intelligence plus local block-header continuity and reorganization auditing.
 - `modules/ai-security`: LLM, RAG, and agent threat testing.
 - `modules/appsec`: API, dependency, container, and cloud posture checks.
 - `modules/crypto-agility`: cryptographic inventory and post-quantum migration assessment.
@@ -77,3 +77,13 @@ This is deliberately conservative:
 - Output is bounded to 100 groups and 50 fingerprints per group.
 
 See [CROSS_DOMAIN_CORRELATION.md](CROSS_DOMAIN_CORRELATION.md).
+
+
+## Local blockchain snapshot integrity
+
+The local chain snapshot auditor validates header ordering, parent-hash links,
+overlap against a previous snapshot, and an operator-configured confirmation
+depth. It can identify structural breaks, gaps, and possible reorganization
+boundaries in supplied snapshots. It does not contact RPC providers, verify
+provider identity, establish consensus, prove canonical-chain status, or claim
+protocol-level finality. See [CHAIN_INTEGRITY.md](CHAIN_INTEGRITY.md).
