@@ -116,6 +116,7 @@ class SandboxedJSONAdapter(SecurityAdapter):
             request = {
                 "protocol_version": "1.0",
                 "assessment_id": context.assessment_id,
+                "adapter_name": self.name,
                 "target_scope": targets,
                 "manifest": context.manifest,
             }
