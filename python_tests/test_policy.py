@@ -191,3 +191,24 @@ def test_invalid_policy_limits_are_rejected():
 
     with pytest.raises(ValueError, match="positive integer"):
         ToolPolicy("bad", frozenset({"read_report"}), max_argument_bytes=0)
+
+
+
+def test_invalid_approval_receipt_type_fails_closed():
+    call = destructive_call()
+    result = evaluate_tool_call(
+        call, policy(), now=150, approval_receipt={"approval_id": "forged"},
+        approval_verifier=TestApprovalVerifier(),
+    )
+    assert result.decision == "deny"
+    assert "invalid type" in result.reason
+
+
+def test_non_boolean_approval_policy_setting_is_rejected():
+    import pytest
+
+    with pytest.raises(ValueError, match="must be boolean"):
+        ToolPolicy(
+            "bad", frozenset({"read_report"}),
+            require_approval_for_destructive="yes",
+        )
