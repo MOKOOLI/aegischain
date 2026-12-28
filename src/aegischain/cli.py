@@ -230,7 +230,11 @@ def main() -> int:
             registry_raw = read_regular_file_nofollow(args.trusted_keys, max_bytes=65_536)
             public_key = load_ed25519_public_key(public_pem)
             registry = load_trusted_key_registry(registry_raw)
-            verified = verify_evidence_signature_with_registry(\n                manifest, envelope, public_key, registry,\n                minimum_registry_version=args.minimum_registry_version,\n                expected_registry_digest=args.expected_registry_digest,\n            )
+            verified = verify_evidence_signature_with_registry(
+                manifest, envelope, public_key, registry,
+                minimum_registry_version=args.minimum_registry_version,
+                expected_registry_digest=args.expected_registry_digest,
+            )
             if verified and args.workspace_root is not None:
                 verified = verify_evidence_manifest(manifest, workspace_root=args.workspace_root)
         except ImportError:
