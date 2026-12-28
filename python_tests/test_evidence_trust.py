@@ -80,3 +80,44 @@ def test_registry_rejects_invalid_status_and_purpose():
     ]}
     with pytest.raises(EvidenceTrustPolicyError, match="purpose"):
         load_trusted_key_registry(json.dumps(wrong_purpose).encode())
+
+
+def test_trusted_verification_cli_requires_active_registry(tmp_path, monkeypatch, capsys):
+    import sys
+    from cryptography.hazmat.primitives import serialization
+    from aegischain.evidence_provenance import serialize_evidence_manifest
+    from aegischain.evidence_signatures import serialize_evidence_signature
+    from aegischain.cli import main as cli_main
+
+    manifest, public, envelope = _fixture(tmp_path)
+    private = None
+    # Recreate a matching signer so the detached envelope and public PEM are
+    # independently persisted as ordinary local test fixtures.
+    signer = Ed25519PrivateKey.generate()
+    workspace = tmp_path / "cli-workspace"
+    workspace.mkdir()
+    (workspace / "proof.json").write_text('{"cli":true}', encoding="utf-8")
+    manifest = build_evidence_manifest("trust-cli-test", workspace, ["proof.json"])
+    envelope = sign_evidence_manifest(manifest, signer)
+    public = signer.public_key()
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(serialize_evidence_manifest(manifest), encoding="utf-8")
+    signature_path = tmp_path / "signature.json"
+    signature_path.write_text(serialize_evidence_signature(envelope), encoding="utf-8")
+    public_path = tmp_path / "public.pem"
+    public_path.write_bytes(public.public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    ))
+    registry_path = tmp_path / "trusted-keys.json"
+    registry_path.write_text(json.dumps(_registry(public_key_fingerprint(public))), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", [
+        "aegis", "verify-evidence-trusted", "--manifest", str(manifest_path),
+        "--signature", str(signature_path), "--public-key", str(public_path),
+        "--trusted-keys", str(registry_path), "--workspace-root", str(workspace),
+    ])
+    assert cli_main() == 0
+    assert json.loads(capsys.readouterr().out)["trusted_signature_verified"] is True
+
+    registry_path.write_text(json.dumps(_registry(public_key_fingerprint(public), "revoked")), encoding="utf-8")
+    assert cli_main() == 2
+    assert json.loads(capsys.readouterr().out)["trusted_signature_verified"] is False
