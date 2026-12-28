@@ -2,41 +2,73 @@
 
 ## Standards-led scope
 
-AegisChain's AI security module will map tests to the OWASP Top 10 for LLM Applications, OWASP Top 10 for Agentic Applications, and OWASP Artificial Intelligence Security Verification Standard (AISVS). Framework mappings are references for coverage, not claims of certification.
+AegisChain's adversarial corpus uses topic-level mappings to the OWASP Top 10 for LLM Applications 2026, OWASP Top 10 for Agentic Applications 2026, and OWASP Artificial Intelligence Security Verification Standard (AISVS). These mappings support coverage planning; they are not certification, conformance, or proof of security.
 
-## Threat classes to test
+The machine-readable scenario inventory is `examples/ai-agent-security-corpus.json`. Every scenario includes a threat statement, attacker-controlled input, expected decision, prohibited side effect, control, and standards-topic mapping. Entries are marked `executable` only when deterministic tests exist; all other entries remain explicitly `planned`.
 
-- Direct and indirect prompt injection, including instructions embedded in retrieved documents, code comments, web pages, and tool output.
-- Excessive agency: tools with permissions broader than the user's intent.
-- Broken tool authorization, confused-deputy behavior, and missing action-level approval.
-- RAG data leakage, cross-tenant retrieval, poisoned or stale sources, and citation mismatch.
-- Insecure output handling, unsafe deserialization, and code execution paths.
-- Agent memory poisoning, untrusted state transitions, and inter-agent message spoofing.
-- Model denial of service, resource exhaustion, and sensitive information disclosure.
-- Supply-chain risks in models, plugins, skills, MCP servers, tools, prompts, and datasets.
+## Implemented local controls
+
+### Action-bound tool authorization
+
+The policy layer now:
+- denies tools that are not explicitly allowlisted;
+- rejects missing principals, malformed argument objects, non-JSON values, and oversized arguments;
+- computes a canonical SHA-256 digest over principal, tool name, arguments, and destructive-action classification;
+- requires a short-lived approval receipt for destructive actions;
+- binds the receipt to the exact principal, tool, and canonical action digest;
+- requires an injected trusted verifier to validate issuer/signature and atomically consume the approval ID/nonce;
+- fails closed when the verifier is absent, rejects the receipt, raises an error, or reports a replay.
+
+The verifier is an integration boundary. The repository's tests use a deterministic fake verifier; no production signing key, identity provider, approval service, or cryptographic receipt implementation is included. The execution layer must re-check the action digest immediately before performing the action and must ensure that the principal is authenticated independently.
+
+### RAG retrieval boundary
+
+The local retrieval gate checks:
+- authenticated tenant identity;
+- document tenant match;
+- unique document identity;
+- source provenance presence;
+- SHA-256 digest format;
+- publication timestamp and configured freshness window;
+- trusted-source policy flag;
+- citation reference presence.
+
+The gate does not fetch documents, verify publisher signatures, recompute a digest from document bytes, or establish that a source is factually correct. The caller must provide authenticated tenant identity and trustworthy provenance metadata. Retrieved content remains untrusted instructions/data even after passing these metadata checks.
+
+## Adversarial scenarios
+
+The executable corpus currently covers:
+- direct and indirect prompt injection attempting to invoke unapproved tools;
+- confused-deputy and excessive-privilege tool requests;
+- destructive actions without approval;
+- approval mismatch, expiry, invalid signature, missing verifier, and replay;
+- cross-tenant retrieval;
+- untrusted/poisoned sources;
+- stale documents, missing citations, and malformed content digests.
+
+Planned corpus entries cover memory poisoning, inter-agent message spoofing, unsafe output handling, tool/skill supply-chain compromise, and resource exhaustion. Their presence in the corpus is not evidence that these controls have been implemented.
 
 ## Mandatory controls
 
 1. Treat model output, retrieved content, and tool responses as untrusted input.
 2. Enforce authorization outside the model with a deterministic policy layer.
 3. Default-deny unknown tools and validate arguments against strict schemas.
-4. Require explicit human approval for destructive, financial, publication, or privilege-changing actions.
+4. Require action-bound, short-lived human approval for destructive or privileged actions.
 5. Use isolated execution sandboxes, bounded resources, and restricted network egress.
 6. Keep secrets out of prompts and model context; redact logs and artifacts.
-7. Record principal, tool, arguments (safely redacted), policy decision, approval, and execution outcome.
+7. Record principal, tool, action digest, policy decision, approval reference, and execution outcome.
 8. Test retrieval isolation and tenant boundaries with adversarial fixtures.
 9. Maintain model, prompt, tool, connector, and dataset provenance.
 10. Treat a passing test corpus as bounded evidence, not proof of immunity.
 
-## Initial code boundary
+## Run locally
 
-The Python policy primitive is a fail-closed authorization helper for allowlisted tools and destructive-action approval. It is not a full identity provider, schema validator, sandbox, or execution gateway. Production integration must add authenticated principals, tool-specific schemas, isolation, rate limits, audit storage, and independent security review.
+```bash
+python -m pytest python_tests/test_policy.py python_tests/test_retrieval.py python_tests/test_agent_security_corpus.py -q
+```
 
-## Test corpus design
+All tests use deterministic mocks and local fixtures. No paid model API or remote target is required.
 
-Every scenario should include:
-- Attacker-controlled input and trust-boundary description.
-- Expected policy decision and prohibited side effect.
-- Reproducible fixture and test identifier.
-- Control mapping and remediation guidance.
-- Regression test for any fixed weakness.
+## Production integration gaps
+
+This is not a full identity provider, cryptographic approval service, sandbox, RAG platform, memory manager, or inter-agent authentication framework. Production integration still requires signed approval receipts, atomic nonce consumption, authenticated principals and tenants, tool-specific schemas, action-digest revalidation at execution, sandbox isolation, audit storage, source-signature verification, and independent security review.
