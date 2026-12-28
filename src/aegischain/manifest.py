@@ -29,6 +29,7 @@ SUPPORTED_MODULES = {
     "software_supply_chain",
     "cryptography_pqc",
     "data_privacy_governance",
+    "data_science_ml",
     "operational_resilience",
 }
 
