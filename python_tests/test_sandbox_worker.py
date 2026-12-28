@@ -193,3 +193,13 @@ def test_worker_executes_allowlisted_graph_intelligence_adapter(tmp_path, monkey
     assert response["status"] == "completed"
     assert response["execution_metadata"]["edges_analyzed"] == "4"
     assert all(item["verification"] == "unverified" for item in response["findings"])
+
+
+def test_worker_rejects_non_finite_json_numbers(monkeypatch, capsys):
+    for token in (b"NaN", b"Infinity", b"-Infinity"):
+        payload = b'{"protocol_version":"1.0","value":' + token + b"}"
+        monkeypatch.setattr("sys.stdin", _Input(payload))
+        assert main() == 2
+        output = capsys.readouterr().out
+        assert token.decode() not in output
+        assert json.loads(output)["status"] == "failed"
