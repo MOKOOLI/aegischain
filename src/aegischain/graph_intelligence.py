@@ -8,6 +8,7 @@ findings; all automated signals remain unverified.
 from __future__ import annotations
 
 import csv
+from datetime import datetime
 import hashlib
 import io
 import math
@@ -317,6 +318,92 @@ def analyze_graph(
     return tuple(findings[:MAX_FINDINGS_PER_DATASET])
 
 
+
+def _temporal_burst_findings(
+    path: Path,
+    workspace_root: Path,
+) -> tuple[Finding, ...]:
+    """Detect unusually active nodes in the latest UTC hour vs three prior hours.
+
+    The detector is deliberately simple and interpretable. It requires an
+    explicit ISO-8601 timestamp column with timezone information and at least
+    three prior hourly buckets. It does not infer malicious intent.
+    """
+    relative = path.resolve().relative_to(workspace_root.resolve()).as_posix()
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_DATASET_BYTES:
+            raise GraphInputError("temporal edge list is not a bounded regular file")
+        raw = path.read_bytes()
+        if len(raw) > MAX_DATASET_BYTES:
+            raise GraphInputError("temporal edge list exceeds byte limit")
+        content = raw.decode("utf-8-sig")
+    except (OSError, UnicodeError):
+        raise GraphInputError("temporal edge list cannot be read") from None
+
+    try:
+        reader = csv.DictReader(io.StringIO(content, newline=""))
+        if not reader.fieldnames or "timestamp" not in reader.fieldnames:
+            return ()
+        if not {"source", "target"}.issubset(reader.fieldnames):
+            raise GraphInputError("temporal edge list requires source and target columns")
+        counts: dict[str, dict[int, int]] = {}
+        latest_bucket: int | None = None
+        for index, row in enumerate(reader):
+            if index >= MAX_GRAPH_EDGES:
+                raise GraphInputError("temporal edge list exceeds edge limit")
+            source = (row.get("source") or "").strip()
+            target = (row.get("target") or "").strip()
+            stamp = (row.get("timestamp") or "").strip()
+            if not source or not target or len(source) > MAX_NODE_ID_CHARS or len(target) > MAX_NODE_ID_CHARS:
+                raise GraphInputError("temporal edge contains invalid node identifier")
+            try:
+                parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            except ValueError:
+                raise GraphInputError("temporal edge has invalid ISO-8601 timestamp") from None
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                raise GraphInputError("temporal edge timestamp must include timezone")
+            bucket = int(parsed.timestamp()) // 3600
+            latest_bucket = bucket if latest_bucket is None else max(latest_bucket, bucket)
+            for node in (source, target):
+                counts.setdefault(node, {})
+                counts[node][bucket] = counts[node].get(bucket, 0) + 1
+        if latest_bucket is None:
+            raise GraphInputError("temporal edge list contains no events")
+    except csv.Error:
+        raise GraphInputError("temporal edge list CSV structure is malformed") from None
+
+    findings: list[Finding] = []
+    baseline_buckets = [latest_bucket - offset for offset in (3, 2, 1)]
+    for node in sorted(counts):
+        history = counts[node]
+        baseline = [history.get(bucket, 0) for bucket in baseline_buckets]
+        current = history.get(latest_bucket, 0)
+        median = statistics.median(baseline)
+        mad = statistics.median(abs(value - median) for value in baseline)
+        threshold = max(5.0, median + 3.0 * max(mad, 1.0))
+        if current < threshold:
+            continue
+        findings.append(_finding(
+            path=relative,
+            row=None,
+            node=node,
+            rule_id="GRAPH-TEMPORAL-ACTIVITY-BURST",
+            title="Unusual recent graph activity burst",
+            description="A node has substantially more edge activity in the latest UTC hour than in the three preceding hourly buckets. This is a temporal anomaly signal, not proof of abuse.",
+            severity="medium",
+            confidence="low",
+            evidence=(
+                f"node_sha256={_node_fingerprint(node)}; latest_hour_edge_count={current}; "
+                f"previous_hourly_counts={baseline}; robust_threshold={threshold:.2f}; "
+                "window=UTC hourly buckets."
+            ),
+            remediation="Validate event ingestion, compare with known operating schedules, and correlate with independent transaction, identity, and authorization evidence.",
+        ))
+        if len(findings) >= MAX_FINDINGS_PER_DATASET:
+            break
+    return tuple(findings)
+
+
 class GraphIntelligenceAdapter(SecurityAdapter):
     """Read-only directed graph analytics for explicitly scoped local edge lists."""
 
@@ -360,6 +447,7 @@ class GraphIntelligenceAdapter(SecurityAdapter):
                     path, context.workspace_root, edges, duplicates, self_loops, models,
                     graph_metrics=(features, components),
                 ))
+                findings.extend(_temporal_burst_findings(path, context.workspace_root))
             except GraphInputError:
                 failures += 1
 
@@ -372,7 +460,7 @@ class GraphIntelligenceAdapter(SecurityAdapter):
             "CSV edge lists only; no live RPC, blockchain provider, network capture, database, or graph database connection.",
             "Graph metrics describe the supplied edge list and cannot establish entity identity, transaction intent, or malicious behavior.",
             "Isolation Forest is optional and uses the same pinned scikit-learn extra as the data-intelligence adapter; a robust MAD baseline is used otherwise.",
-            "No temporal graph modeling, community detection, graph neural networks, supervised labels, or automated blocking is implemented.",
+            "Temporal burst analysis is a bounded hourly baseline, not a trained temporal model; community detection, graph neural networks, supervised labels, and automated blocking are not implemented.",
             "Node identifiers are pseudonymized in findings; the original edge list remains local and is not modified.",
             "All findings are unverified and require domain review.",
         ]
@@ -395,5 +483,6 @@ class GraphIntelligenceAdapter(SecurityAdapter):
                 "edges_analyzed": str(edges_analyzed),
                 "components_analyzed": str(components_analyzed),
                 "graph_model": ",".join(sorted(models)) if models else "not_run",
+                "temporal_analysis": "utc_hourly_robust_baseline",
             },
         )
