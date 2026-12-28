@@ -132,3 +132,64 @@ def test_worker_rejects_non_allowlisted_adapter(tmp_path, monkeypatch, capsys):
     assert main() == 2
     response = json.loads(capsys.readouterr().out)
     assert response["status"] == "failed"
+
+
+def test_worker_executes_allowlisted_data_intelligence_adapter(tmp_path, monkeypatch, capsys):
+    datasets = tmp_path / "datasets"
+    datasets.mkdir()
+    (datasets / "quality.csv").write_text(
+        "feature,email\n1,a@example.test\n2,b@example.test\n3,c@example.test\n4,d@example.test\n",
+        encoding="utf-8",
+    )
+    manifest = _manifest()
+    context = AdapterContext.from_manifest(manifest, tmp_path)
+    monkeypatch.setattr(
+        AdapterContext,
+        "from_manifest",
+        classmethod(lambda cls, payload, workspace: context),
+    )
+    request = {
+        "protocol_version": "1.0",
+        "assessment_id": "worker-test",
+        "adapter_name": "data-intelligence",
+        "target_scope": [{"kind": "repository", "path": "datasets"}],
+        "manifest": manifest,
+    }
+    monkeypatch.setattr("sys.stdin", _Input(json.dumps(request).encode()))
+    assert main() == 0
+    response = json.loads(capsys.readouterr().out)
+    assert response["status"] == "completed"
+    assert response["execution_metadata"]["datasets_considered"] == "1"
+    assert all(item["verification"] == "unverified" for item in response["findings"])
+
+
+def test_worker_executes_allowlisted_graph_intelligence_adapter(tmp_path, monkeypatch, capsys):
+    datasets = tmp_path / "datasets"
+    datasets.mkdir()
+    (datasets / "network.edges.csv").write_text(
+        "source,target\nhub,leaf-1\nhub,leaf-2\nleaf-1,peer-1\nleaf-2,peer-2\n",
+        encoding="utf-8",
+    )
+    manifest = {
+        **_manifest(),
+        "modules": {"graph_intelligence": True},
+    }
+    context = AdapterContext.from_manifest(manifest, tmp_path)
+    monkeypatch.setattr(
+        AdapterContext,
+        "from_manifest",
+        classmethod(lambda cls, payload, workspace: context),
+    )
+    request = {
+        "protocol_version": "1.0",
+        "assessment_id": "worker-test",
+        "adapter_name": "graph-intelligence",
+        "target_scope": [{"kind": "repository", "path": "datasets"}],
+        "manifest": manifest,
+    }
+    monkeypatch.setattr("sys.stdin", _Input(json.dumps(request).encode()))
+    assert main() == 0
+    response = json.loads(capsys.readouterr().out)
+    assert response["status"] == "completed"
+    assert response["execution_metadata"]["edges_analyzed"] == "4"
+    assert all(item["verification"] == "unverified" for item in response["findings"])
