@@ -12,6 +12,7 @@ from .execution import run_assessment, write_assessment_result
 from .data_intelligence import DataIntelligenceAdapter
 from .graph_intelligence import GraphIntelligenceAdapter
 from .model_evaluation_adapter import ModelEvaluationAdapter
+from .model_robustness_adapter import ModelRobustnessAdapter
 
 
 def main() -> int:
@@ -55,7 +56,7 @@ def main() -> int:
             result = run_assessment(
                 manifest,
                 args.workspace_root,
-                [DataIntelligenceAdapter(), GraphIntelligenceAdapter(), ModelEvaluationAdapter()],
+                [DataIntelligenceAdapter(), GraphIntelligenceAdapter(), ModelEvaluationAdapter(), ModelRobustnessAdapter()],
             )
             paths = write_assessment_result(result, args.output_dir)
         except (ValueError, OSError, json.JSONDecodeError) as exc:
