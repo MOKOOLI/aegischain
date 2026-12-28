@@ -72,7 +72,7 @@ def _read_json(path: Path) -> Any | None:
             object_pairs_hook=_unique_object,
         )
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError, RecursionError):
-        return None
+        raise ValueError("JSON file is malformed, contains duplicate keys, or exceeds parser limits") from None
 
 
 def _is_openapi(document: Any) -> bool:
@@ -215,9 +215,9 @@ def _cors_findings(path: Path, document: Any) -> list[Finding]:
         value, pointer, depth = stack.pop()
         visited += 1
         if visited > MAX_JSON_NODES:
-            break
+            raise ValueError(f"JSON traversal exceeds {MAX_JSON_NODES} nodes")
         if depth > 64:
-            continue
+            raise ValueError("JSON nesting exceeds traversal depth limit")
         if isinstance(value, dict):
             for key, child in value.items():
                 normalized = key.strip().lower().replace(" ", "_")
@@ -300,20 +300,33 @@ class APISecurityAdapter(SecurityAdapter):
                     limitations=(f"API configuration scan capped at {MAX_FILES} JSON files.",),
                     execution_metadata={"mode": "local_static_only", "network": "disabled"},
                 )
-        findings = scan_api_security(files)
+        findings: list[Finding] = []
+        parse_failures = 0
+        for path in sorted(set(files), key=lambda item: item.as_posix()):
+            try:
+                findings.extend(inspect_api_file(path))
+            except ValueError:
+                # Do not expose parser details or file contents in report output.
+                parse_failures += 1
+        status = AdapterStatus.PARTIAL if parse_failures else AdapterStatus.COMPLETED
+        limitations = [
+            "JSON and OpenAPI JSON only; YAML, remote references, and generated specifications are not parsed.",
+            "No endpoint discovery, HTTP requests, authentication testing, DAST, or network access.",
+            "Missing rate-limit declarations are not reported because absence in a specification is not proof of missing runtime controls.",
+            "CORS and anonymous-access findings are static, unverified signals; deployment behavior and intentional public endpoints require human review.",
+            "No automatic remediation or configuration changes.",
+        ]
+        if parse_failures:
+            limitations.append(
+                f"{parse_failures} JSON file(s) could not be parsed or exceeded parser bounds; coverage is partial."
+            )
         return AdapterResult(
             adapter_name=self.name,
             adapter_version=self.version,
             domain=self.domain,
-            status=AdapterStatus.COMPLETED,
-            findings=findings,
-            limitations=(
-                "JSON and OpenAPI JSON only; YAML, remote references, and generated specifications are not parsed.",
-                "No endpoint discovery, HTTP requests, authentication testing, DAST, or network access.",
-                "Missing rate-limit declarations are not reported because absence in a specification is not proof of missing runtime controls.",
-                "CORS and anonymous-access findings are static, unverified signals; deployment behavior and intentional public endpoints require human review.",
-                "No automatic remediation or configuration changes.",
-            ),
+            status=status,
+            findings=tuple(findings),
+            limitations=tuple(limitations),
             execution_metadata={"mode": "local_static_only", "network": "disabled",
                                 "files_considered": str(len(files))},
         )
