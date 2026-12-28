@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .adapter import AdapterContext, AdapterResult, AdapterStatus, SecurityAdapter
-from .data_intelligence import DatasetInputError, MAX_DATASETS, _read_csv
+from .data_intelligence import Dataset, DatasetInputError, _read_csv
 from .model_evaluation import evaluate_binary_classifier
 
 MAX_MODEL_EVALUATION_FILES = 10
@@ -36,7 +36,7 @@ class ModelEvaluationAdapter(SecurityAdapter):
                     if len(candidates) >= MAX_MODEL_EVALUATION_FILES + 1:
                         break
 
-        eligible: list[tuple[Path, object]] = []
+        eligible: list[tuple[Path, Dataset]] = []
         failures = 0
         for path in sorted(candidates)[:MAX_MODEL_EVALUATION_FILES]:
             try:
