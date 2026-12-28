@@ -58,7 +58,8 @@ The \`datasets\` directory must exist inside the workspace root. Only CSV files 
 ## Privacy and safety boundaries
 
 - No network access or external data upload.
-- Input files are opened read-only.
+- Input files are opened read-only using descriptor-relative, no-follow traversal when invoked through an assessment context; symlinked parent components and final-file symlinks are rejected.
+- The standalone CSV parser retains a compatibility path for direct in-process tests; production assessment adapters always supply the validated workspace root.
 - Raw cell values and complete sensitive column names are not copied into findings.
 - Findings include only bounded summary statistics and relative file/row locations.
 - CSV parser limits constrain local resource use, but this adapter is not a hardened sandbox for hostile files.
