@@ -202,7 +202,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         "This report only summarizes supplied normalized findings. Configured modules are not evidence of scanner execution. Findings remain unverified unless their verification state says otherwise. Absence of findings does not establish security.",
         "",
     ])
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def write_report(manifest_path: str | Path, findings_path: str | Path, output_dir: str | Path) -> dict[str, str]:
@@ -218,9 +218,9 @@ def write_report(manifest_path: str | Path, findings_path: str | Path, output_di
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
     outputs = {
-        "report.json": json.dumps(report, sort_keys=True, indent=2, ensure_ascii=False) + "\\n",
+        "report.json": json.dumps(report, sort_keys=True, indent=2, ensure_ascii=False) + "\n",
         "report.md": render_markdown(report),
-        "report.sarif": json.dumps(to_sarif(findings), sort_keys=True, indent=2, ensure_ascii=False) + "\\n",
+        "report.sarif": json.dumps(to_sarif(findings), sort_keys=True, indent=2, ensure_ascii=False) + "\n",
     }
     paths = {}
     for filename, content in outputs.items():
