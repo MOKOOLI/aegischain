@@ -45,3 +45,7 @@ The initial Python package under `src/aegischain/` defines a versioned finding o
 `collected -> normalized -> triaged -> reproduced -> confirmed | rejected -> remediated -> regression-verified`
 
 AI may assist triage and explanation, but it cannot promote a finding to confirmed without reproducible evidence and human review.
+
+## Shared adapter execution contract
+
+Specialist analyzers implement the common interface in `src/aegischain/adapter.py`. A validated `AdapterContext` resolves target paths against the workspace root, while `SecurityAdapter` checks module enablement and supported target kinds before invoking analysis. Each run returns an explicit status, normalized findings, evidence artifact references, execution metadata, and limitations. This is an execution contract only; it does not add scanner capability or grant authority to access external targets. See [ADAPTER_CONTRACT.md](ADAPTER_CONTRACT.md) for status semantics and safety requirements.
