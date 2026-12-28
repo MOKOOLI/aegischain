@@ -582,9 +582,9 @@ def test_markdown_report_exposes_execution_boundary_and_digests(tmp_path):
     result = run_assessment(manifest(), tmp_path, [FixtureAdapter("ledger")])
     markdown = render_markdown(result.to_dict())
     assert "## Execution ledger" in markdown
-    assert "in_process_trusted" in markdown
-    assert "not_isolated" in markdown
-    assert "not_enforced" in markdown
+    assert "in\\_process\\_trusted" in markdown
+    assert "not\\_isolated" in markdown
+    assert "not\\_enforced" in markdown
     assert "Invocation digest:" in markdown
 
 
