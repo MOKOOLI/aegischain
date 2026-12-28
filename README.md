@@ -15,7 +15,7 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 | Smart contract security | Solidity analysis, exploit reproduction, remediation regression tests | Initial lab |
 | Blockchain intelligence | Event monitoring, privileged-role changes, transaction-risk signals | Planned |
 | DeFi and cross-chain | Oracle assumptions, bridge message validation, replay and validator risks | Planned |
-| AI and LLM security | Prompt-injection testing, RAG boundaries, agent/tool authorization | Planned |
+| AI and LLM security | Action-bound tool approval, RAG tenant/freshness gates, mapped adversarial corpus | Local deterministic controls; broader agent controls planned |
 | Application and cloud security | API, container, Kubernetes, CI/CD and supply-chain checks | Planned |
 | Cryptographic agility | Algorithm inventory and post-quantum migration readiness | Research/planned |
 
@@ -27,6 +27,10 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 - **Reproducibility:** record commit SHA, tool versions, test command, and artifacts.
 - **No secrets:** never commit private keys, seed phrases, tokens, credentials, or production data.
 - **Modular architecture:** domain-specific analyzers share a common finding and evidence model.
+
+## AI and agent security corpus
+
+A deterministic, no-paid-API adversarial corpus now covers tool allowlisting, action-bound destructive approvals, approval replay resistance, and RAG tenant/source/freshness/citation gates. Scenario status distinguishes executable tests from planned coverage. No model is trusted to authorize its own tools, and no production identity provider, cryptographic approval service, or sandbox is bundled. See [AI and Agent Security](docs/AI_AGENT_SECURITY.md) and [the scenario corpus](examples/ai-agent-security-corpus.json).
 
 ## Initial smart-contract lab
 
