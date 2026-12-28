@@ -41,6 +41,10 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+def _reject_constant(value: str) -> None:
+    raise SandboxProtocolError("sandbox response contains a non-finite JSON number")
+
+
 def _bounded_strings(value: Any, *, label: str, maximum: int, item_chars: int = 1024) -> tuple[str, ...]:
     if not isinstance(value, list) or len(value) > maximum:
         raise SandboxProtocolError(f"sandbox response {label} has an invalid shape")
@@ -142,9 +146,17 @@ class SandboxedJSONAdapter(SecurityAdapter):
             return self._failed("Sandboxed adapter exited unsuccessfully.")
 
         try:
-            if len(execution.stdout.encode("utf-8")) > self.policy.output_bytes:
+            try:
+                encoded_stdout = execution.stdout.encode("utf-8", errors="strict")
+            except UnicodeEncodeError:
+                raise SandboxProtocolError("sandbox response is not valid UTF-8") from None
+            if len(encoded_stdout) > self.policy.output_bytes:
                 raise SandboxProtocolError("sandbox response exceeds output limit")
-            payload = json.loads(execution.stdout, object_pairs_hook=_unique_object)
+            payload = json.loads(
+                execution.stdout,
+                object_pairs_hook=_unique_object,
+                parse_constant=_reject_constant,
+            )
             if not isinstance(payload, dict):
                 raise SandboxProtocolError("sandbox response must be a JSON object")
             required = {
