@@ -176,6 +176,9 @@ def test_run_assessment_cli_includes_model_robustness_metrics(tmp_path, monkeypa
     )
     assert model["execution_metadata"]["robustness_flip_rate"] == "0.500000"
     assert model["execution_metadata"]["robustness_auc_delta"] == "-0.250000"
+    provenance = json.loads((output / "evidence-manifest.json").read_text(encoding="utf-8"))
+    assert provenance["artifacts"][0]["path"] == "datasets/classifier.robustness.csv"
+    assert provenance["artifacts"][0]["status"] == "hashed"
 
 def test_cli_can_select_fail_closed_sandboxed_robustness_adapter(tmp_path, monkeypatch, capsys):
     from types import SimpleNamespace
