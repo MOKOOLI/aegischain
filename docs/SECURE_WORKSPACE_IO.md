@@ -13,7 +13,7 @@ resolved pathname is not a durable authorization boundary.
 ## API
 
 - `read_regular_file_nofollow(path, max_bytes=...)` opens a regular file
-  without following a final-component symlink.
+  without following symlinks in any parent or final path component.
 - `read_workspace_file(path, workspace_root, max_bytes=...)` walks each
   component relative to an open directory descriptor, rejects symlinks at
   every level, requires a regular final file, and enforces a byte limit.
@@ -24,9 +24,7 @@ use the opened file descriptor, not a second pathname lookup.
 
 ## Current integration boundary
 
-Manifest loading now uses `read_regular_file_nofollow`, so its final path component
-is opened without following a symlink and the byte limit is enforced against the
-opened descriptor. Workspace target readers are **not yet all migrated**. Existing adapters that call
+Manifest loading now uses `read_regular_file_nofollow`, which traverses every parent directory from the filesystem root with `O_NOFOLLOW`; symlinked ancestors and final components are rejected. The workspace reader also rejects a symlinked workspace root and parent traversal. Workspace target readers are **not yet all migrated**. Existing adapters that call
 `Path.read_bytes()`, `stat()`, or `rglob()` still have path-based race
 exposure and must not be described as TOCTOU-safe. The next integration phase
 must migrate each input reader and directory enumerator to descriptor-based
