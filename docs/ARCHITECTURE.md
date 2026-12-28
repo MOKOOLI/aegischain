@@ -31,7 +31,7 @@ No RPC provider, wallet, signing key, external scanning, or transaction submissi
 - `modules/ai-security`: LLM, RAG, and agent threat testing.
 - `modules/appsec`: API, dependency, container, and cloud posture checks.
 - `modules/crypto-agility`: cryptographic inventory and post-quantum migration assessment.
-- `modules/data-intelligence`: bounded dataset profiling, anomaly scoring, and drift analysis with optional local ML dependencies.
+- `modules/data-intelligence`: bounded dataset profiling, anomaly scoring, and drift analysis with optional local ML dependencies.\n- `modules/graph-intelligence`: bounded directed graph features, PageRank, connectivity analysis, and structural anomaly scoring.
 - `services/api`: optional FastAPI interface.
 - `apps/console`: optional web console.
 
@@ -43,7 +43,7 @@ The initial Python package under `src/aegischain/` defines a versioned finding o
 
 ## Data and ML analysis boundary
 
-The optional `data_science_ml` domain currently supports bounded local CSV profiling, missingness/duplicate/constant-feature signals, population-stability drift signals, robust MAD anomaly scoring, and optional scikit-learn Isolation Forest. Inputs are read-only and bounded; raw cell values are not copied into findings. Model output remains unverified and is not a fraud or attack determination. See [DATA_INTELLIGENCE.md](DATA_INTELLIGENCE.md).
+The optional `data_science_ml` domain currently supports bounded local CSV profiling, missingness/duplicate/constant-feature signals, population-stability drift signals, robust MAD anomaly scoring, and optional scikit-learn Isolation Forest. Inputs are read-only and bounded; raw cell values are not copied into findings. Model output remains unverified and is not a fraud or attack determination. See [DATA_INTELLIGENCE.md](DATA_INTELLIGENCE.md) and [GRAPH_INTELLIGENCE.md](GRAPH_INTELLIGENCE.md).
 
 ## Finding lifecycle
 
