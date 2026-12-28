@@ -55,3 +55,46 @@ def test_rejects_empty_enabled_module_set():
     payload["modules"] = {"evm_smart_contract": False}
     with pytest.raises(ValueError, match="at least one module"):
         validate_manifest(payload)
+
+
+def test_resolve_target_paths_returns_real_workspace_path(tmp_path):
+    from aegischain.manifest import resolve_target_paths
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    target = workspace / "src"
+    target.mkdir()
+    payload = valid_manifest()
+    payload["targets"][0]["path"] = "src"
+
+    assert resolve_target_paths(payload, workspace) == (target.resolve(),)
+
+
+def test_resolve_target_paths_rejects_symlink_escape(tmp_path):
+    from aegischain.manifest import resolve_target_paths
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    link = workspace / "external"
+    try:
+        link.symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("directory symlinks are unavailable on this platform")
+
+    payload = valid_manifest()
+    payload["targets"][0]["path"] = "external"
+    with pytest.raises(ValueError, match="outside the workspace"):
+        resolve_target_paths(payload, workspace)
+
+
+def test_resolve_target_paths_rejects_missing_target(tmp_path):
+    from aegischain.manifest import resolve_target_paths
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    payload = valid_manifest()
+    payload["targets"][0]["path"] = "does-not-exist"
+    with pytest.raises(ValueError, match="cannot be resolved"):
+        resolve_target_paths(payload, workspace)
