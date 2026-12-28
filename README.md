@@ -80,7 +80,7 @@ aegis validate-manifest --manifest examples/local-assessment.json
 aegis run-assessment --manifest examples/local-data-assessment.json --workspace-root . --output-dir build/data-report
 
 # Run local graph analytics over the synthetic edge-list example
-aegis run-assessment --manifest examples/local-graph-assessment.json --workspace-root . --output-dir build/graph-report
+aegis run-assessment --manifest examples/local-graph-assessment.json --workspace-root . --output-dir build/graph-report\n\n# Run temporal graph activity analysis\naegis run-assessment --manifest examples/local-temporal-graph-assessment.json --workspace-root . --output-dir build/temporal-graph-report
 
 # Render one report from normalized findings (no scanners are launched)
 aegis render-report --manifest examples/local-assessment.json --findings findings.json --output-dir build/aegis-report
