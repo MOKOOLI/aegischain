@@ -102,7 +102,8 @@ The unified assessment record includes parent-generated boundary metadata for ev
 - `execution_boundary`: `bubblewrap` or `in_process_trusted`.
 - `isolation_status`: `established`, `failed_closed`, or `not_isolated`.
 - `mode` and `network`: overwritten by the orchestrator; child-supplied values cannot decide these fields.
-- `invocation_digest`: deterministic SHA-256 over assessment identity, adapter identity, normalized target scope, and (for Bubblewrap) runtime configuration digest.
+- `manifest_digest`: SHA-256 over the canonical validated assessment manifest.
+- `invocation_digest`: deterministic SHA-256 over assessment identity, manifest digest, adapter identity, normalized target scope, and (for Bubblewrap) runtime configuration digest.
 - `runtime_config_digest`: SHA-256 over the declared command argv, runtime-root paths, Bubblewrap path, and resource policy for the selected sandbox adapter.
 
 A successful Bubblewrap label means the parent observed the bridge's successful zero-exit runner result and validated protocol envelope. A setup/runner/protocol failure is labeled `bubblewrap_failed_closed` / `failed_closed` / `not_established`. In-process adapters are labeled `in_process_trusted` / `not_isolated` / `not_enforced` so reports cannot imply isolation that was not selected.
