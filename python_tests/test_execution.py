@@ -175,6 +175,7 @@ def test_execution_metadata_is_allowlisted_and_bounded(tmp_path):
         "metadata",
         metadata={
             "mode": "local_static_only",
+            "network": "disabled",
             "files_considered": "12",
             "secret_token": "must-not-appear",
             "rpc_url": "https://user:password@example.invalid",
@@ -575,3 +576,62 @@ def test_parent_invocation_digest_is_deterministic_for_same_scope(tmp_path):
     first_metadata = first.to_dict()["executions"][0]["execution_metadata"]
     second_metadata = second.to_dict()["executions"][0]["execution_metadata"]
     assert first_metadata["invocation_digest"] == second_metadata["invocation_digest"]
+
+
+def test_markdown_report_exposes_execution_boundary_and_digests(tmp_path):
+    result = run_assessment(manifest(), tmp_path, [FixtureAdapter("ledger")])
+    markdown = render_markdown(result.to_dict())
+    assert "## Execution ledger" in markdown
+    assert "in_process_trusted" in markdown
+    assert "not_isolated" in markdown
+    assert "not_enforced" in markdown
+    assert "Invocation digest:" in markdown
+
+
+def test_runtime_config_digest_changes_when_sandbox_policy_changes(tmp_path, monkeypatch):
+    from aegischain.sandbox_adapter import SandboxedJSONAdapter
+    from aegischain.sandbox import SandboxPolicy, SandboxResult
+    from aegischain import sandbox_adapter
+
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    executable = runtime / "python"
+    executable.write_text("fixture", encoding="utf-8")
+    executable.chmod(0o755)
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    monkeypatch.setattr(
+        sandbox_adapter,
+        "run_sandboxed",
+        lambda *args, **kwargs: SandboxResult(
+            0,
+            json.dumps({
+                "protocol_version": "1.0",
+                "status": "completed",
+                "findings": [],
+                "evidence_artifacts": [],
+                "limitations": [],
+                "execution_metadata": {"mode": "bubblewrap", "network": "disabled"},
+            }),
+            "",
+            0.01,
+            False,
+            False,
+        ),
+    )
+    def adapter(timeout):
+        return SandboxedJSONAdapter(
+            name="sandbox-config",
+            version="1.0",
+            domain="web_api_appsec",
+            supported_target_kinds=frozenset({"repository"}),
+            command=(str(executable), "-c", "worker"),
+            runtime_roots=(runtime,),
+            policy=SandboxPolicy(timeout_seconds=timeout),
+        )
+    first = run_assessment(manifest(), workspace, [adapter(10)])
+    second = run_assessment(manifest(), workspace, [adapter(11)])
+    first_meta = first.to_dict()["executions"][0]["execution_metadata"]
+    second_meta = second.to_dict()["executions"][0]["execution_metadata"]
+    assert first_meta["runtime_config_digest"] != second_meta["runtime_config_digest"]
+    assert first_meta["invocation_digest"] != second_meta["invocation_digest"]
