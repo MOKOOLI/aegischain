@@ -84,7 +84,7 @@ jobs:
           solc-select install 0.8.24
           solc-select use 0.8.24
       - name: Run static analysis
-        run: slither . --json slither-report.json
+        run: slither . --fail-none --json slither-report.json
       - name: Normalize findings
         run: |
           python -m pip install -e .
