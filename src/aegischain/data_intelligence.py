@@ -7,6 +7,7 @@ Scikit-learn is optional; a robust median/MAD baseline remains available.
 from __future__ import annotations
 
 import csv
+import io
 from dataclasses import dataclass
 import math
 from pathlib import Path
@@ -17,8 +18,8 @@ from .adapter import AdapterContext, AdapterResult, AdapterStatus, SecurityAdapt
 from .finding import EvidenceLocation, Finding, stable_fingerprint
 
 MAX_DATASET_BYTES = 5 * 1024 * 1024
-MAX_DATASETS = 100
-MAX_ROWS = 10_000
+MAX_DATASETS = 20
+MAX_ROWS = 5_000
 MAX_COLUMNS = 64
 MAX_CELL_CHARS = 4_096
 MAX_FINDINGS_PER_DATASET = 50
@@ -52,7 +53,7 @@ def _read_csv(path: Path) -> Dataset:
     except (OSError, UnicodeError):
         raise DatasetInputError("dataset cannot be read as bounded UTF-8") from None
     try:
-        reader = csv.DictReader(text.splitlines())
+        reader = csv.DictReader(io.StringIO(text, newline=""))
         headers = reader.fieldnames
         if not headers or len(headers) > MAX_COLUMNS:
             raise DatasetInputError("dataset has no header or too many columns")
@@ -179,7 +180,7 @@ def _finding(
     )
 
 
-def analyze_dataset(dataset: Dataset, workspace_root: Path) -> tuple[Finding, ...]:
+def analyze_dataset(\n    dataset: Dataset, workspace_root: Path, method_tracker: set[str] | None = None\n) -> tuple[Finding, ...]:
     relative = dataset.path.resolve().relative_to(workspace_root.resolve()).as_posix()
     findings: list[Finding] = []
     row_count = len(dataset.rows)
@@ -281,7 +282,9 @@ def analyze_dataset(dataset: Dataset, workspace_root: Path) -> tuple[Finding, ..
         if labels is None:
             per_column = [_robust_scores([row[column] for row in matrix]) for column in range(len(headers))]
             scores = [max(abs(per_column[column][index]) for column in range(len(headers))) for index in range(len(matrix))]
-            labels = [ -1 if score >= 3.5 else 1 for score in scores ]
+            labels = [-1 if score >= 3.5 else 1 for score in scores]
+        if method_tracker is not None:
+            method_tracker.add(method)
 
         anomalous = [
             (complete_indices[position], scores[position])
@@ -336,14 +339,8 @@ class DataIntelligenceAdapter(SecurityAdapter):
                 dataset = _read_csv(path)
                 rows_analyzed += len(dataset.rows)
                 feature_count += len(_numeric_columns(dataset))
-                dataset_findings = analyze_dataset(dataset, context.workspace_root)
+                dataset_findings = analyze_dataset(dataset, context.workspace_root, methods)
                 findings.extend(dataset_findings)
-                methods.update(
-                    item.evidence[0].split(";", 1)[0].split("=", 1)[1]
-                    for item in dataset_findings
-                    if item.rule_id == "ML-UNSUPERVISED-ANOMALY"
-                    and item.evidence and item.evidence[0].startswith("Method=")
-                )
             except DatasetInputError:
                 failures += 1
 
@@ -374,7 +371,7 @@ class DataIntelligenceAdapter(SecurityAdapter):
             execution_metadata={
                 "mode": "local_static_data_analysis",
                 "network": "disabled",
-                "datasets_considered": str(len(candidates)),
+                "datasets_considered": str(min(len(candidates), MAX_DATASETS)),
                 "rows_analyzed": str(rows_analyzed),
                 "features_analyzed": str(feature_count),
                 "anomaly_method": ",".join(sorted(methods)) if methods else "not_run",
