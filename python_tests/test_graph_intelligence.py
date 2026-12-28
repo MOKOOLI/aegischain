@@ -114,3 +114,52 @@ def test_adapter_reports_partial_for_malformed_edge_list(tmp_path):
     result = GraphIntelligenceAdapter().execute(context)
     assert result.status is AdapterStatus.PARTIAL
     assert any("malformed" in item for item in result.limitations)
+
+
+
+def test_temporal_burst_detection_uses_utc_hourly_baseline_and_pseudonyms(tmp_path):
+    from aegischain.graph_intelligence import _temporal_burst_findings
+
+    path = tmp_path / "temporal.edges.csv"
+    rows = ["source,target,timestamp"]
+    for hour in (10, 11, 12):
+        rows.append(f"hot,baseline-{hour},2026-12-28T{hour:02d}:10:00+00:00")
+    for index in range(8):
+        rows.append(f"hot,recent-{index},2026-12-28T13:15:00+00:00")
+    path.write_text("\\n".join(rows) + "\\n", encoding="utf-8")
+
+    findings = _temporal_burst_findings(path, tmp_path)
+    bursts = [item for item in findings if item.rule_id == "GRAPH-TEMPORAL-ACTIVITY-BURST"]
+    assert len(bursts) == 1
+    assert "latest_hour_edge_count=8" in bursts[0].evidence[0]
+    assert "sha256:" in bursts[0].evidence[0]
+    assert "hot" not in json.dumps(bursts[0].to_dict())
+    assert bursts[0].verification == "unverified"
+
+
+def test_temporal_analysis_ignores_files_without_timestamp_column(tmp_path):
+    from aegischain.graph_intelligence import _temporal_burst_findings
+
+    path = write_edges(tmp_path / "static.edges.csv", [["a", "b"], ["b", "c"]])
+    assert _temporal_burst_findings(path, tmp_path) == ()
+
+
+def test_temporal_analysis_rejects_timezone_naive_timestamps(tmp_path):
+    from aegischain.graph_intelligence import _temporal_burst_findings
+
+    path = tmp_path / "naive.edges.csv"
+    path.write_text(
+        "source,target,timestamp\\na,b,2026-12-28T13:15:00\\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(GraphInputError, match="timezone"):
+        _temporal_burst_findings(path, tmp_path)
+
+
+def test_temporal_analysis_rejects_malformed_timestamps(tmp_path):
+    from aegischain.graph_intelligence import _temporal_burst_findings
+
+    path = tmp_path / "bad-time.edges.csv"
+    path.write_text("source,target,timestamp\\na,b,not-a-time\\n", encoding="utf-8")
+    with pytest.raises(GraphInputError, match="invalid ISO-8601"):
+        _temporal_burst_findings(path, tmp_path)
