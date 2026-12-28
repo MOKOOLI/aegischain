@@ -216,3 +216,27 @@ def test_data_science_adapter_runs_through_unified_orchestrator(tmp_path):
     assert result.executions[0].adapter_name == "data-intelligence"
     assert result.executions[0].status is AdapterStatus.COMPLETED
     assert result.to_dict()["target_scope"]["target_kinds"] == ["repository"]
+
+
+
+def test_graph_intelligence_adapter_runs_through_unified_orchestrator(tmp_path):
+    import csv
+    from aegischain.graph_intelligence import GraphIntelligenceAdapter
+
+    graph = tmp_path / "synthetic.edges.csv"
+    with graph.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["source", "target"])
+        for index in range(20):
+            writer.writerow(["hub", f"node-{index}"])
+            writer.writerow([f"node-{index}", f"peer-{index}"])
+
+    modules = {name: False for name in manifest()["modules"]}
+    modules["graph_intelligence"] = True
+    payload = manifest(enabled=modules)
+    result = run_assessment(payload, tmp_path, [GraphIntelligenceAdapter()])
+
+    assert result.coverage["graph_intelligence"] == "completed"
+    assert result.executions[0].adapter_name == "graph-intelligence"
+    assert result.executions[0].status is AdapterStatus.COMPLETED
+    assert result.to_dict()["target_scope"]["target_kinds"] == ["repository"]
