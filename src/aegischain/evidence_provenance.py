@@ -129,10 +129,23 @@ def verify_evidence_manifest(
         return False
     if payload.get("chain_algorithm") != _ENTRY_CHAIN:
         return False
+    assessment_id = payload.get("assessment_id")
+    source_commit = payload.get("source_commit")
+    if not isinstance(assessment_id, str) or not assessment_id.strip():
+        return False
+    if source_commit is not None and (
+        not isinstance(source_commit, str) or not _COMMIT_RE.fullmatch(source_commit)
+    ):
+        return False
+    if not isinstance(payload.get("integrity_note"), str):
+        return False
+    for hash_field in ("chain_root", "manifest_digest"):
+        if not isinstance(payload.get(hash_field), str) or not re.fullmatch(r"[0-9a-f]{64}", payload[hash_field]):
+            return False
     artifacts = payload.get("artifacts")
     if not isinstance(artifacts, list) or len(artifacts) > MAX_EVIDENCE_ITEMS:
         return False
-    if payload.get("artifact_count") != len(artifacts):
+    if type(payload.get("artifact_count")) is not int or payload.get("artifact_count") != len(artifacts):
         return False
     previous = _ZERO_HASH
     previous_path = ""
@@ -150,11 +163,23 @@ def verify_evidence_manifest(
         if not isinstance(path, str) or path <= previous_path:
             return False
         if entry.get("status") == "hashed":
+            if set(entry) != {"path", "status", "sha256", "size_bytes"}:
+                return False
+            candidate = Path(path)
+            if candidate.is_absolute() or any(part in {"", ".", ".."} for part in candidate.parts):
+                return False
+            if any(ord(char) < 32 for char in path):
+                return False
             if not isinstance(entry.get("sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]):
                 return False
             if type(entry.get("size_bytes")) is not int or entry["size_bytes"] < 0:
                 return False
-        elif entry.get("status") != "unavailable":
+        elif entry.get("status") == "unavailable":
+            if set(entry) != {"path", "status", "reason"}:
+                return False
+            if entry.get("reason") not in {"unsafe_reference", "unreadable_or_out_of_policy"}:
+                return False
+        else:
             return False
         calculated = _digest({"previous_entry_hash": previous, "entry": entry})
         if calculated != entry_hash:
