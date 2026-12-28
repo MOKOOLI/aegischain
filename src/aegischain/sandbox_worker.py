@@ -55,10 +55,14 @@ def main() -> int:
         from .adapter import AdapterContext
         from .model_evaluation_adapter import ModelEvaluationAdapter
         from .model_robustness_adapter import ModelRobustnessAdapter
+        from .data_intelligence import DataIntelligenceAdapter
+        from .graph_intelligence import GraphIntelligenceAdapter
 
         adapters = {
             "model-evaluation": ModelEvaluationAdapter,
             "model-robustness": ModelRobustnessAdapter,
+            "data-intelligence": DataIntelligenceAdapter,
+            "graph-intelligence": GraphIntelligenceAdapter,
         }
         adapter_type = adapters.get(request["adapter_name"])
         if adapter_type is None:
