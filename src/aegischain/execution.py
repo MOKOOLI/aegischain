@@ -18,7 +18,6 @@ from typing import Any, Iterable, Mapping
 from .adapter import AdapterContext, AdapterResult, AdapterStatus, SecurityAdapter
 from .finding import Finding
 from .evidence_provenance import build_evidence_manifest, serialize_evidence_manifest
-from .evidence_provenance import build_evidence_manifest, serialize_evidence_manifest
 from .manifest import SUPPORTED_MODULES
 from .report import render_markdown
 from .sarif import to_sarif
