@@ -1,8 +1,8 @@
 # Sandboxed data and graph intelligence
 
-The data-intelligence and graph-intelligence adapters can be moved from trusted
-in-process execution into the same bounded JSON subprocess protocol used by the
-model evaluation specialists.
+The data-intelligence and graph-intelligence adapters now support the same
+opt-in, fail-closed Bubblewrap JSON subprocess protocol as the model evaluation
+specialists.
 
 ## CLI
 
