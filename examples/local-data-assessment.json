@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "assessment_id": "local-data-review",
+  "authorization": {
+    "authorized": true,
+    "scope_description": "Locally owned synthetic or explicitly authorized CSV datasets"
+  },
+  "targets": [
+    {"kind": "repository", "path": "datasets"}
+  ],
+  "modules": {
+    "data_science_ml": true
+  }
+}
