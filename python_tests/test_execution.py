@@ -240,3 +240,22 @@ def test_graph_intelligence_adapter_runs_through_unified_orchestrator(tmp_path):
     assert result.executions[0].adapter_name == "graph-intelligence"
     assert result.executions[0].status is AdapterStatus.COMPLETED
     assert result.to_dict()["target_scope"]["target_kinds"] == ["repository"]
+
+
+
+def test_skipped_specialist_does_not_degrade_completed_domain_coverage(tmp_path):
+    completed = FixtureAdapter("applicable")
+    skipped = FixtureAdapter("not-applicable", status=AdapterStatus.SKIPPED)
+    result = run_assessment(manifest(), tmp_path, [skipped, completed])
+    assert result.coverage["web_api_appsec"] == "completed"
+    assert {item.status for item in result.executions} == {
+        AdapterStatus.COMPLETED,
+        AdapterStatus.SKIPPED,
+    }
+
+
+def test_domain_is_skipped_when_all_registered_specialists_skip(tmp_path):
+    first = FixtureAdapter("no-input-a", status=AdapterStatus.SKIPPED)
+    second = FixtureAdapter("no-input-b", status=AdapterStatus.SKIPPED)
+    result = run_assessment(manifest(), tmp_path, [first, second])
+    assert result.coverage["web_api_appsec"] == "skipped"
