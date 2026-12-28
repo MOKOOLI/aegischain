@@ -132,6 +132,7 @@ def test_cli_signs_and_verifies_detached_signature_without_overwriting(tmp_path,
     assert cli_main() == 0
     assert json.loads(capsys.readouterr().out)["signature_verified"] is True
 
+    signature_path.write_text('{"tampered":true}', encoding="utf-8")
     assert cli_main() == 2
     assert json.loads(capsys.readouterr().out)["signature_verified"] is False
 
