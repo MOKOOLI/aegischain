@@ -175,6 +175,36 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines.extend(["", "## Domain coverage", ""])
     for module, status in report["coverage"].items():
         lines.append(f"- {_escape_markdown(module)}: {_escape_markdown(status)}")
+    executions = report.get("executions")
+    if executions is not None:
+        lines.extend(["", "## Execution ledger", ""])
+        if not executions:
+            lines.append("No adapter execution records were supplied.")
+            lines.append("")
+        for execution in executions:
+            metadata = execution.get("execution_metadata") or {}
+            identity = execution.get("adapter_name") or "no adapter registered"
+            version = execution.get("adapter_version") or "n/a"
+            lines.extend([
+                f"### {_escape_markdown(str(identity))} ({_escape_markdown(str(version))})",
+                "",
+                f"- Domain: {_escape_markdown(str(execution.get('domain', 'unknown')))}",
+                f"- Status: {_escape_markdown(str(execution.get('status', 'unknown')))}",
+                f"- Boundary: {_escape_markdown(str(metadata.get('execution_boundary', 'not_recorded')))}",
+                f"- Isolation: {_escape_markdown(str(metadata.get('isolation_status', 'not_recorded')))}",
+                f"- Network: {_escape_markdown(str(metadata.get('network', 'not_recorded')))}",
+                f"- Invocation digest: {_escape_markdown(str(metadata.get('invocation_digest', 'not_recorded')))}",
+            ])
+            if metadata.get("runtime_config_digest"):
+                lines.append(
+                    f"- Runtime config digest: {_escape_markdown(str(metadata['runtime_config_digest']))}"
+                )
+            if execution.get("limitations"):
+                lines.append("- Limitations:")
+                lines.extend(
+                    f"  - {_escape_markdown(str(item))}" for item in execution["limitations"]
+                )
+            lines.append("")
     lines.extend(["", "## Findings", ""])
     if not report["findings"]:
         lines.append("No normalized findings were supplied. This is not evidence that the target is secure.")
