@@ -8,6 +8,8 @@ import sys
 
 from .manifest import load_manifest
 from .report import write_report
+from .execution import run_assessment, write_assessment_result
+from .data_intelligence import DataIntelligenceAdapter
 
 
 def main() -> int:
@@ -19,6 +21,13 @@ def main() -> int:
     render.add_argument("--manifest", required=True, help="validated assessment manifest")
     render.add_argument("--findings", required=True, help="JSON array of normalized findings")
     render.add_argument("--output-dir", required=True, help="local output directory")
+    run = commands.add_parser(
+        "run-assessment",
+        help="execute available local read-only adapters and write a unified report",
+    )
+    run.add_argument("--manifest", required=True, help="explicitly authorized assessment manifest")
+    run.add_argument("--workspace-root", default=".", help="root directory containing declared local targets")
+    run.add_argument("--output-dir", required=True, help="local output directory for JSON, Markdown, and SARIF")
     args = parser.parse_args()
 
     if args.command == "validate-manifest":
@@ -35,6 +44,27 @@ def main() -> int:
             "enabled_modules": enabled,
             "execution": "not_started",
             "coverage": "configuration_only",
+        }, sort_keys=True, indent=2))
+        return 0
+
+    if args.command == "run-assessment":
+        try:
+            manifest = load_manifest(args.manifest)
+            result = run_assessment(
+                manifest,
+                args.workspace_root,
+                [DataIntelligenceAdapter()],
+            )
+            paths = write_assessment_result(result, args.output_dir)
+        except (ValueError, OSError, json.JSONDecodeError) as exc:
+            print(f"assessment failed: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps({
+            "assessment_id": result.assessment_id,
+            "execution_status": result.execution_status,
+            "coverage": dict(sorted(result.coverage.items())),
+            "finding_count": len(result.findings),
+            "outputs": paths,
         }, sort_keys=True, indent=2))
         return 0
 
