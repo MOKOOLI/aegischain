@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
-import { VulnerablePriceConsumer } from "../contracts/vulnerable/VulnerablePriceConsumer.sol";
-import { ValidatedPriceConsumer } from "../contracts/secure/ValidatedPriceConsumer.sol";
+import { VulnerablePriceConsumer, IPriceFeedVulnerable } from "../contracts/vulnerable/VulnerablePriceConsumer.sol";
+import { ValidatedPriceConsumer, IValidatedPriceFeed } from "../contracts/secure/ValidatedPriceConsumer.sol";
 
 interface VmOracle {
     function warp(uint256 newTimestamp) external;
@@ -42,7 +42,7 @@ contract OracleValidationTest {
         MockPriceFeed feed = new MockPriceFeed();
         feed.setRoundData(7, 2_000e8, 1, 7);
 
-        VulnerablePriceConsumer consumer = new VulnerablePriceConsumer(feed);
+        VulnerablePriceConsumer consumer = new VulnerablePriceConsumer(IPriceFeedVulnerable(address(feed)));
         require(consumer.readPrice() == 2_000e8, "fixture should expose stale answer");
     }
 
@@ -51,7 +51,7 @@ contract OracleValidationTest {
         MockPriceFeed feed = new MockPriceFeed();
         feed.setRoundData(7, 2_000e8, 1, 7);
 
-        ValidatedPriceConsumer consumer = new ValidatedPriceConsumer(feed, 300);
+        ValidatedPriceConsumer consumer = new ValidatedPriceConsumer(IValidatedPriceFeed(address(feed)), 300);
         vm.expectRevert();
         consumer.readPrice();
     }
@@ -61,7 +61,7 @@ contract OracleValidationTest {
         MockPriceFeed feed = new MockPriceFeed();
         feed.setRoundData(7, 0, 9_999, 7);
 
-        ValidatedPriceConsumer consumer = new ValidatedPriceConsumer(feed, 300);
+        ValidatedPriceConsumer consumer = new ValidatedPriceConsumer(IValidatedPriceFeed(address(feed)), 300);
         vm.expectRevert();
         consumer.readPrice();
     }
@@ -71,7 +71,7 @@ contract OracleValidationTest {
         MockPriceFeed feed = new MockPriceFeed();
         feed.setRoundData(7, 2_000e8, 9_999, 6);
 
-        ValidatedPriceConsumer consumer = new ValidatedPriceConsumer(feed, 300);
+        ValidatedPriceConsumer consumer = new ValidatedPriceConsumer(IValidatedPriceFeed(address(feed)), 300);
         vm.expectRevert();
         consumer.readPrice();
     }
