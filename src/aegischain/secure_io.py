@@ -146,3 +146,53 @@ def read_workspace_file(
             os.close(final_fd)
     finally:
         os.close(current)
+
+
+def write_regular_file_exclusive_nofollow(
+    path: str | Path,
+    content: bytes,
+    *,
+    mode: int = 0o600,
+) -> None:
+    """Create a new regular file without following symlinks or overwriting data.
+
+    Parent directories are traversed from / with O_NOFOLLOW. The destination
+    must not already exist. Data is fsynced before the descriptor is closed.
+    """
+    _require_posix_primitives()
+    if not isinstance(content, bytes):
+        raise ValueError("file content must be bytes")
+    if isinstance(mode, bool) or not isinstance(mode, int) or mode & ~0o777:
+        raise ValueError("file mode is invalid")
+    absolute = _absolute_path_without_parent_traversal(path)
+    if not absolute.name:
+        raise SecureIOError("file path must identify a regular file")
+    parent_fd = _open_directory_path(absolute.parent)
+    flags = (
+        os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    fd = None
+    try:
+        try:
+            fd = os.open(absolute.name, flags, mode, dir_fd=parent_fd)
+        except OSError:
+            raise SecureIOError("destination exists or cannot be safely created") from None
+        view = memoryview(content)
+        while view:
+            written = os.write(fd, view)
+            if written <= 0:
+                raise SecureIOError("file write did not make progress")
+            view = view[written:]
+        os.fsync(fd)
+    except Exception:
+        if fd is not None:
+            try:
+                os.unlink(absolute.name, dir_fd=parent_fd)
+            except OSError:
+                pass
+        raise
+    finally:
+        if fd is not None:
+            os.close(fd)
+        os.close(parent_fd)
