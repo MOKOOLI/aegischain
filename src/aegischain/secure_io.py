@@ -1,9 +1,8 @@
-"""Descriptor-based, no-follow reads for files inside a trusted workspace.
+"""Descriptor-based no-follow reads for trusted workspace boundaries.
 
-On POSIX, every path component is opened relative to an already-open directory
-descriptor with O_NOFOLLOW. This prevents symlink substitution between path
-validation and file opening. Unsupported platforms fail closed rather than
-silently claiming equivalent guarantees.
+Every path component is opened relative to an already-open directory descriptor
+with O_NOFOLLOW. This prevents symlink substitution in both parent and final
+components between validation and the actual file read.
 """
 from __future__ import annotations
 
@@ -13,13 +12,46 @@ from pathlib import Path
 
 
 class SecureIOError(ValueError):
-    """A workspace file could not be opened within the declared security bounds."""
+    """A file could not be opened within the declared security bounds."""
 
 
 def _require_posix_primitives() -> None:
     required = ("O_NOFOLLOW", "O_DIRECTORY")
     if os.name != "posix" or any(not hasattr(os, item) for item in required):
         raise SecureIOError("descriptor-safe no-follow file access is unsupported on this platform")
+
+
+def _validate_limit(max_bytes: int) -> None:
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 0:
+        raise ValueError("max_bytes must be a non-negative integer")
+
+
+def _absolute_path_without_parent_traversal(path: str | Path) -> Path:
+    raw = Path(path)
+    if ".." in raw.parts:
+        raise SecureIOError("parent traversal is not allowed in secure file paths")
+    absolute = raw if raw.is_absolute() else Path.cwd() / raw
+    return Path(os.path.abspath(absolute))
+
+
+def _open_directory_path(path: Path) -> int:
+    """Open an absolute directory by walking from / without following symlinks."""
+    if not path.is_absolute():
+        raise SecureIOError("directory path must be absolute")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    try:
+        current = os.open("/", flags)
+    except OSError:
+        raise SecureIOError("filesystem root cannot be safely opened") from None
+    try:
+        for component in path.parts[1:]:
+            next_fd = os.open(component, flags, dir_fd=current)
+            os.close(current)
+            current = next_fd
+        return current
+    except OSError:
+        os.close(current)
+        raise SecureIOError("directory path contains a symlink or cannot be safely opened") from None
 
 
 def _read_fd(fd: int, max_bytes: int) -> bytes:
@@ -43,19 +75,25 @@ def _read_fd(fd: int, max_bytes: int) -> bytes:
 
 
 def read_regular_file_nofollow(path: str | Path, *, max_bytes: int) -> bytes:
-    """Read one regular file without following a final-component symlink."""
+    """Read a regular file without following symlinks in any path component."""
     _require_posix_primitives()
-    if max_bytes < 0:
-        raise ValueError("max_bytes must be non-negative")
-    flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    _validate_limit(max_bytes)
+    absolute = _absolute_path_without_parent_traversal(path)
+    if not absolute.name:
+        raise SecureIOError("file path must identify a regular file")
+    parent_fd = _open_directory_path(absolute.parent)
+    file_flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
     try:
-        fd = os.open(Path(path), flags)
-    except OSError:
-        raise SecureIOError("file cannot be opened without following symlinks") from None
-    try:
-        return _read_fd(fd, max_bytes)
+        try:
+            fd = os.open(absolute.name, file_flags, dir_fd=parent_fd)
+        except OSError:
+            raise SecureIOError("file cannot be opened without following symlinks") from None
+        try:
+            return _read_fd(fd, max_bytes)
+        finally:
+            os.close(fd)
     finally:
-        os.close(fd)
+        os.close(parent_fd)
 
 
 def read_workspace_file(
@@ -66,37 +104,45 @@ def read_workspace_file(
 ) -> bytes:
     """Read a workspace-relative file using no-follow descriptor traversal.
 
-    The workspace root itself must be a real directory. Every intermediate
-    component is opened as a directory relative to its parent descriptor, and
-    the final component must be a regular file. No path component may be a
-    symlink, including components that were safe during earlier validation.
+    The workspace root and every ancestor must be real directories, not
+    symlinks. Each child component is opened relative to its already-open
+    parent descriptor. The final component must be a regular file.
     """
     _require_posix_primitives()
-    if max_bytes < 0:
-        raise ValueError("max_bytes must be non-negative")
-    root = Path(workspace_root).resolve(strict=True)
+    _validate_limit(max_bytes)
+    root = _absolute_path_without_parent_traversal(workspace_root)
     candidate = Path(path)
-    try:
-        relative = candidate.relative_to(root) if candidate.is_absolute() else candidate
-    except ValueError:
-        raise SecureIOError("workspace input is outside the workspace") from None
+    if ".." in candidate.parts:
+        raise SecureIOError("parent traversal is not allowed in workspace paths")
+    if candidate.is_absolute():
+        try:
+            relative = candidate.relative_to(root)
+        except ValueError:
+            raise SecureIOError("workspace input is outside the workspace") from None
+    else:
+        relative = candidate
     parts = relative.parts
     if not parts or any(part in {"", ".", ".."} for part in parts):
         raise SecureIOError("workspace input path is invalid")
+
     directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
     file_flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
-    descriptors: list[int] = []
+    current = _open_directory_path(root)
     try:
-        current = os.open(root, directory_flags)
-        descriptors.append(current)
         for component in parts[:-1]:
-            current = os.open(component, directory_flags, dir_fd=current)
-            descriptors.append(current)
-        final_fd = os.open(parts[-1], file_flags, dir_fd=current)
-        descriptors.append(final_fd)
-        return _read_fd(final_fd, max_bytes)
-    except OSError:
-        raise SecureIOError("workspace path contains a symlink or cannot be safely opened") from None
+            try:
+                next_fd = os.open(component, directory_flags, dir_fd=current)
+            except OSError:
+                raise SecureIOError("workspace path contains a symlink or unsafe directory") from None
+            os.close(current)
+            current = next_fd
+        try:
+            final_fd = os.open(parts[-1], file_flags, dir_fd=current)
+        except OSError:
+            raise SecureIOError("workspace path contains a symlink or unsafe file") from None
+        try:
+            return _read_fd(final_fd, max_bytes)
+        finally:
+            os.close(final_fd)
     finally:
-        for descriptor in reversed(descriptors):
-            os.close(descriptor)
+        os.close(current)
