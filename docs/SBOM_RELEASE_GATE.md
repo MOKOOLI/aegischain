@@ -64,7 +64,9 @@ The Python SBOM job is validated on the default branch. A separate native proven
 
 - [ ] SBOM generated from the exact candidate environment.
 - [ ] Runtime, optional, and build dependencies classified.
-- [ ] Foundry and compiler provenance recorded.\n- [ ] Native OS package inventory retained and explicitly distinguished from an SBOM or advisory scan.\n- [ ] Solidity/Foundry and native OS advisory coverage completed or explicitly listed as a release blocker.
+- [ ] Foundry and compiler provenance recorded.
+- [ ] Native OS package inventory retained and explicitly distinguished from an SBOM or advisory scan.
+- [ ] Solidity/Foundry and native OS advisory coverage completed or explicitly listed as a release blocker.
 - [ ] Advisory scan completed with timestamped database/version metadata.
 - [ ] Every actionable advisory triaged.
 - [ ] SBOM, scan report, and release artifact checksums verified.

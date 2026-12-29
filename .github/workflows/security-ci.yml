@@ -274,7 +274,6 @@ jobs:
             echo "forge=$(forge --version | head -n 1)"
             echo "cast=$(cast --version | head -n 1)"
             echo "solc=$(forge config --json | python -c 'import json,sys; print(json.load(sys.stdin).get("solc", "not-reported"))')"
-            echo "solc_binary=$(solc --version | tr '\n' ' ')"
           } > native-provenance/host-and-toolchain.txt
           cp /etc/os-release native-provenance/os-release.txt
           dpkg-query -W -f='${binary:Package}\t${Version}\t${Architecture}\n' | sort > native-provenance/dpkg-packages.tsv
