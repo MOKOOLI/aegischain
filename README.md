@@ -13,7 +13,7 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 | Domain | Planned capabilities | Status |
 |---|---|---|
 | Smart contract security | Solidity analysis, exploit reproduction, remediation regression tests | Initial lab |
-| Blockchain intelligence | Event monitoring, privileged-role changes, transaction-risk signals | Planned |
+| Blockchain intelligence | Read-only event ledger, reorg/finality handling, allowlisted contracts, deterministic privileged-change signals | Local core; RPC provider planned |
 | DeFi and cross-chain | Oracle assumptions, bridge message validation, replay and validator risks | Planned |
 | AI and LLM security | Prompt-injection testing, RAG boundaries, agent/tool authorization | Planned |
 | Application and cloud security | API, container, Kubernetes, CI/CD and supply-chain checks | Planned |
@@ -27,6 +27,10 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 - **Reproducibility:** record commit SHA, tool versions, test command, and artifacts.
 - **No secrets:** never commit private keys, seed phrases, tokens, credentials, or production data.
 - **Modular architecture:** domain-specific analyzers share a common finding and evidence model.
+
+## Read-only chain intelligence core
+
+The initial chain-intelligence core accepts normalized block/event batches through an injected read-only provider contract. It enforces explicit chain and contract allowlists, bounded block ranges, event provenance, duplicate protection, known-parent reorg rollback, configurable finality depth, stale-observation flags, and deterministic event-linked risk signals. No RPC provider is bundled yet; no wallet, signing, or transaction-submission capability exists. See [Chain Intelligence](docs/CHAIN_INTELLIGENCE.md).
 
 ## Initial smart-contract lab
 
