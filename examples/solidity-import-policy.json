@@ -1,0 +1,6 @@
+{
+  "schema_version": "1.0",
+  "default_action": "deny",
+  "approved_external_imports": [],
+  "policy_note": "External Solidity imports require an exact import prefix, pinned package identity/version, named owner, approval reference, unexpired review timestamps, and a human-attested advisory review outcome with evidence. Empty by default. Human attestations are not cryptographically authenticated by AegisChain."
+}
