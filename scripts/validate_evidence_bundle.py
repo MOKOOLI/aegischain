@@ -36,7 +36,12 @@ def _safe_manifest_path(root: Path, raw_name: str) -> Path:
         raise EvidenceValidationError(f"missing evidence file: {raw_name}") from None
     if not resolved.is_relative_to(root):
         raise EvidenceValidationError(f"evidence path escapes bundle: {raw_name}")
-    if candidate.is_symlink() or not resolved.is_file():
+    cursor = candidate
+    while cursor != root:
+        if cursor.is_symlink():
+            raise EvidenceValidationError(f"symlink is not allowed in evidence path: {raw_name}")
+        cursor = cursor.parent
+    if not resolved.is_file():
         raise EvidenceValidationError(f"evidence entry is not a regular file: {raw_name}")
     return resolved
 
@@ -104,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         report = verify_bundle(args.directory, reject_unlisted=not args.allow_unlisted)
-    except (EvidenceValidationError, OSError, UnicodeError) as exc:
+    except (EvidenceValidationError, OSError, UnicodeError, RuntimeError) as exc:
         print(json.dumps({"status": "failed", "error": str(exc)}, sort_keys=True), file=sys.stderr)
         return 2
     print(json.dumps(report, indent=2, sort_keys=True))
