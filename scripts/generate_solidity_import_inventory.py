@@ -149,9 +149,68 @@ def _resolve_import(
     }
 
 
+
+def validate_external_import_policy(
+    external_imports: list[dict[str, Any]], policy: dict[str, Any],
+    *, now: datetime | None = None,
+) -> list[dict[str, str]]:
+    if policy.get("schema_version") != "1.0" or policy.get("default_action") != "deny":
+        raise ValueError("Solidity import policy must use schema_version 1.0 and default_action deny")
+    approvals = policy.get("approved_external_imports")
+    if not isinstance(approvals, list):
+        raise ValueError("approved_external_imports must be a list")
+    current = now or datetime.now(timezone.utc)
+    violations: list[dict[str, str]] = []
+    for item in external_imports:
+        specifier = str(item["specifier"])
+        matches = [
+            approval for approval in approvals
+            if isinstance(approval, dict)
+            and isinstance(approval.get("import_prefix"), str)
+            and specifier.startswith(approval["import_prefix"])
+        ]
+        matches.sort(key=lambda approval: len(approval["import_prefix"]), reverse=True)
+        if not matches:
+            violations.append({"specifier": specifier, "reason": "no_explicit_approval"})
+            continue
+        approval = matches[0]
+        required = (
+            "package_name", "package_version", "owner", "approval_reference",
+            "reviewed_at_utc", "expires_at_utc", "advisory_review_outcome",
+            "advisory_review_evidence",
+        )
+        missing = [key for key in required if not str(approval.get(key, "")).strip()]
+        if missing:
+            violations.append({
+                "specifier": specifier,
+                "reason": "approval_missing_fields:" + ",".join(missing),
+            })
+            continue
+        if approval["advisory_review_outcome"] not in {"no_known_findings", "findings_triaged"}:
+            violations.append({"specifier": specifier, "reason": "advisory_review_not_complete"})
+            continue
+        if not str(approval["advisory_review_evidence"]).startswith(("https://", "http://")):
+            violations.append({"specifier": specifier, "reason": "advisory_review_evidence_not_url"})
+            continue
+        try:
+            reviewed = datetime.fromisoformat(str(approval["reviewed_at_utc"]).replace("Z", "+00:00"))
+            expires = datetime.fromisoformat(str(approval["expires_at_utc"]).replace("Z", "+00:00"))
+            if reviewed.tzinfo is None or expires.tzinfo is None:
+                raise ValueError("timestamps must include timezone")
+        except ValueError:
+            violations.append({"specifier": specifier, "reason": "approval_timestamps_invalid"})
+            continue
+        if expires <= current:
+            violations.append({"specifier": specifier, "reason": "approval_expired"})
+            continue
+        if reviewed > current:
+            violations.append({"specifier": specifier, "reason": "review_timestamp_in_future"})
+            continue
+    return violations
+
 def build_inventory(
     *, repository_root: Path, foundry_config: Path, remappings_text: str = "",
-    timestamp: str | None = None,
+    timestamp: str | None = None, import_policy: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     root = repository_root.resolve(strict=True)
     config = tomllib.loads(foundry_config.read_text(encoding="utf-8"))
@@ -206,6 +265,8 @@ def build_inventory(
         counts[item["resolution"]] = counts.get(item["resolution"], 0) + 1
     unresolved_local = [item for item in all_imports if item["resolution"] == "unresolved_local"]
     unresolved_external = [item for item in all_imports if item["resolution"] == "unresolved_external"]
+    policy = import_policy or {"schema_version": "1.0", "default_action": "deny", "approved_external_imports": []}
+    policy_violations = validate_external_import_policy(unresolved_external, policy)
     return {
         "schema_version": "1.0",
         "document_type": "solidity_source_and_import_inventory",
@@ -235,6 +296,14 @@ def build_inventory(
         },
         "unresolved_external_imports": unresolved_external,
         "unresolved_local_imports": unresolved_local,
+        "external_import_policy": {
+            "schema_version": policy["schema_version"],
+            "default_action": policy["default_action"],
+            "approved_external_imports": len(policy.get("approved_external_imports", [])),
+            "status": "blocked" if policy_violations else "passed",
+            "violations": policy_violations,
+            "note": "Approval and advisory review references are human attestations; the inventory does not authenticate them or perform an advisory scan.",
+        },
         "files": files,
     }
 
@@ -244,14 +313,17 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--foundry-config", type=Path, default=Path("foundry.toml"))
     parser.add_argument("--remappings", type=Path)
+    parser.add_argument("--policy", type=Path, required=True)
     parser.add_argument("--source-commit")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     remappings_text = args.remappings.read_text(encoding="utf-8") if args.remappings else ""
+    policy = json.loads(args.policy.read_text(encoding="utf-8"))
     inventory = build_inventory(
         repository_root=args.root,
         foundry_config=args.root / args.foundry_config if not args.foundry_config.is_absolute() else args.foundry_config,
         remappings_text=remappings_text,
+        import_policy=policy,
     )
     inventory["source_commit"] = args.source_commit
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -259,6 +331,9 @@ def main() -> int:
     print(json.dumps({"output": str(args.output), "source_commit": args.source_commit, **inventory["summary"]}, sort_keys=True))
     if inventory["summary"]["unresolved_local_imports"]:
         print("Unresolved local Solidity imports were found.", flush=True)
+        return 1
+    if inventory["external_import_policy"]["violations"]:
+        print("External Solidity imports failed the explicit approval/advisory-review policy.", flush=True)
         return 1
     return 0
 
