@@ -158,10 +158,10 @@ def inventory_roots(workspace_root: str | Path, roots: list[str]) -> dict:
     total_files = total_bytes = 0
     for filename in sorted(SUPPORTED_LOCKFILES | UNSUPPORTED_LOCKFILES | DECLARATION_MANIFESTS):
         path = workspace / filename
-        if not path.exists():
-            continue
         if path.is_symlink():
             raise InventoryError(f"symlinked workspace manifest: {filename}")
+        if not path.exists():
+            continue
         try:
             info = path.stat(follow_symlinks=False)
             if not stat.S_ISREG(info.st_mode):
@@ -274,8 +274,9 @@ def inventory_roots(workspace_root: str | Path, roots: list[str]) -> dict:
         if previous:
             if any(previous.get(field) != item.get(field) for field in identity_fields):
                 raise InventoryError(f"conflicting lockfile identity for {key}")
-            previous.setdefault("manifest_paths", [previous.pop("manifest")])
-            previous.setdefault("manifest_hashes", [previous.pop("manifest_sha256")])
+            if "manifest_paths" not in previous:
+                previous["manifest_paths"] = [previous.pop("manifest")]
+                previous["manifest_hashes"] = [previous.pop("manifest_sha256")]
             previous["manifest_paths"].append(item["manifest"])
             previous["manifest_hashes"].append(item["manifest_sha256"])
         else:
