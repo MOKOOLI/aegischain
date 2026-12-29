@@ -271,7 +271,8 @@ def build_bom(*, source_commit: str, workspace_root: str | Path, roots: list[str
     if not re.fullmatch(r"[0-9a-fA-F]{40}", source_commit):
         raise InventoryError("source_commit must be a full 40-character Git SHA")
     inventory = inventory_roots(workspace_root, roots)
-    root_ref = f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, f'{REPO_URL}@{source_commit.lower()}#vendored')}"
+    stable_name = f"{REPO_URL}@{source_commit.lower()}#vendored"
+    root_ref = "urn:uuid:" + str(uuid.uuid5(uuid.NAMESPACE_URL, stable_name))
     components = []
     dependency_refs = []
     for root in inventory["roots"]:
