@@ -35,6 +35,34 @@ _PATTERNS = (
     (re.compile(r"\bDSA\b", re.I), "DSA", "digital_signature"),
 )
 
+_PROTOCOL_PATTERNS = (
+    (re.compile(r"\bTLS(?:\s*1\.[0-3])?\b", re.I), "TLS", "transport_security"),
+    (re.compile(r"\bSSLv[23]\b", re.I), "SSL", "transport_security"),
+    (re.compile(r"\bSSH\b", re.I), "SSH", "secure_remote_access"),
+    (re.compile(r"\bJWT\b|\bJWS\b|\bJWE\b", re.I), "JWT/JWS/JWE", "token_protocol"),
+    (re.compile(r"\bIPsec\b|\bIKEv2?\b", re.I), "IPsec/IKE", "network_security"),
+    (re.compile(r"\bWireGuard\b", re.I), "WireGuard", "network_security"),
+    (re.compile(r"\bQUIC\b", re.I), "QUIC", "transport_security"),
+)
+_LIBRARY_PATTERNS = (
+    (re.compile(r"\bOpenSSL\b", re.I), "OpenSSL", "cryptographic_provider"),
+    (re.compile(r"\bBoringSSL\b", re.I), "BoringSSL", "cryptographic_provider"),
+    (re.compile(r"\bLibreSSL\b", re.I), "LibreSSL", "cryptographic_provider"),
+    (re.compile(r"\blibsodium\b", re.I), "libsodium", "cryptographic_library"),
+    (re.compile(r"\bPyNaCl\b", re.I), "PyNaCl", "cryptographic_library"),
+    (re.compile(r"\bBouncyCastle\b", re.I), "BouncyCastle", "cryptographic_library"),
+    (re.compile(r"\bmbedTLS\b|\bwolfSSL\b", re.I), "TLS library", "cryptographic_library"),
+    (re.compile(r"\bcryptography\b", re.I), "cryptography", "cryptographic_library"),
+)
+_SYMMETRIC_PATTERNS = (
+    (re.compile(r"\bAES(?:[-_ ]?(?:128|192|256))?\b", re.I), "AES", "symmetric_encryption"),
+    (re.compile(r"\bChaCha20(?:-Poly1305)?\b", re.I), "ChaCha20", "symmetric_encryption"),
+    (re.compile(r"\bSHA[-_ ]?(?:1|224|256|384|512)\b", re.I), "SHA", "hash_function"),
+    (re.compile(r"\bSHA3[-_ ]?(?:256|384|512)\b", re.I), "SHA-3", "hash_function"),
+    (re.compile(r"\bHMAC\b|\bPBKDF2\b|\bscrypt\b|\bArgon2\b", re.I), "KDF/MAC", "key_derivation_or_authentication"),
+)
+
+
 
 def inventory_file(path: Path, *, target_commit: str | None = None) -> tuple[Finding, ...]:
     """Return one unverified inventory signal per algorithm and source location."""
@@ -44,34 +72,47 @@ def inventory_file(path: Path, *, target_commit: str | None = None) -> tuple[Fin
         raise ValueError("source file exceeds crypto inventory size limit")
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     found: list[Finding] = []
+    groups = (
+        (_PATTERNS, "CRYPTO-PQC-001", "cryptographic_algorithm", "Algorithm"),
+        (_PROTOCOL_PATTERNS, "CRYPTO-PQC-002", "cryptographic_protocol", "Protocol"),
+        (_LIBRARY_PATTERNS, "CRYPTO-PQC-003", "cryptographic_library", "Library/provider"),
+        (_SYMMETRIC_PATTERNS, "CRYPTO-PQC-004", "symmetric_or_hash_primitive", "Symmetric/hash"),
+    )
     for line_number, line in enumerate(lines, 1):
-        for pattern, algorithm, usage in _PATTERNS:
-            if not pattern.search(line):
-                continue
-            rule_id = "CRYPTO-PQC-001"
-            title = f"Inventory signal: {algorithm}"
-            location = EvidenceLocation(source_file=path.as_posix(),
-                start_line=line_number, end_line=line_number,
-                element_type="cryptographic_usage", element_name=algorithm)
-            found.append(Finding(
-                schema_version="1.0",
-                fingerprint=stable_fingerprint(ANALYZER, rule_id, title, (location,)),
-                analyzer=ANALYZER,
-                analyzer_version=VERSION,
-                rule_id=rule_id,
-                title=title,
-                description=(f"{algorithm} was referenced in local source/config text "
-                             f"(usage family: {usage}). This is an inventory lead, not "
-                             "a finding that the implementation is vulnerable."),
-                severity="informational",
-                confidence="low",
-                verification="unverified",
-                locations=(location,),
-                evidence=(f"Algorithm token matched in {path.as_posix()} at line {line_number}; line content omitted.",),
-                remediation=("Record protocol role, key sizes, library/provider, peer compatibility, "
-                             "data lifetime, and operational constraints before selecting a migration path."),
-                target_commit=target_commit,
-            ))
+        for patterns, rule_id, element_type, category in groups:
+            for pattern, name, usage in patterns:
+                if not pattern.search(line):
+                    continue
+                title = f"{category} inventory signal: {name}"
+                location = EvidenceLocation(source_file=path.as_posix(),
+                    start_line=line_number, end_line=line_number,
+                    element_type=element_type, element_name=name)
+                if rule_id == "CRYPTO-PQC-004":
+                    note = "This family is not classified here as directly quantum-vulnerable; review key length, hash properties, and protocol context."
+                elif rule_id == "CRYPTO-PQC-002":
+                    note = "The negotiated cipher suite and key exchange determine cryptographic exposure; a protocol token alone does not establish a weak configuration."
+                elif rule_id == "CRYPTO-PQC-003":
+                    note = "A library/provider reference does not prove that a particular primitive is enabled or used at runtime."
+                else:
+                    note = "This public-key algorithm family may require post-quantum migration planning; actual use and compatibility are not established."
+                found.append(Finding(
+                    schema_version="1.0",
+                    fingerprint=stable_fingerprint(ANALYZER, rule_id, title, (location,)),
+                    analyzer=ANALYZER,
+                    analyzer_version=VERSION,
+                    rule_id=rule_id,
+                    title=title,
+                    description=(f"{name} was referenced in local source/config text "
+                                 f"(usage family: {usage}). {note}"),
+                    severity="informational",
+                    confidence="low",
+                    verification="unverified",
+                    locations=(location,),
+                    evidence=(f"{category} token matched in {path.as_posix()} at line {line_number}; line content omitted.",),
+                    remediation=("Record actual protocol role, negotiated algorithms, key sizes, library/provider version, "
+                                 "peer compatibility, data lifetime, and operational constraints before selecting a migration path."),
+                    target_commit=target_commit,
+                ))
     return tuple(found)
 
 
