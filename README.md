@@ -130,7 +130,7 @@ Use the lab only on systems and contracts you own or are explicitly authorized t
 
 ## Roadmap
 
-See [docs/ROADMAP.md](docs/ROADMAP.md). Roadmap items are intentions, not claims of existing functionality.
+See [docs/ROADMAP.md](docs/ROADMAP.md). Roadmap items are intentions, not claims of existing functionality. Before tagging or publishing a release, follow the evidence-based [release readiness checklist](docs/RELEASE_READINESS.md).
 
 ## License
 
