@@ -1,0 +1,39 @@
+# Native provenance and positive sandbox validation
+
+## Automated native provenance snapshot
+
+The `Native OS and Foundry provenance inventory` job in `.github/workflows/security-ci.yml` records, for the exact CI commit:
+
+- Ubuntu image identity and OS release metadata.
+- Kernel, runner architecture, and installed dpkg package names, versions, and architectures.
+- Foundry, Cast, and configured Solidity compiler versions.
+- Foundry configuration, remappings, dependency tree, and recursive Git submodule revisions.
+- SHA-256 checksums for every retained file.
+
+The dpkg snapshot is a host package inventory, **not** a CycloneDX SBOM and **not** a vulnerability scan. The Python CycloneDX SBOM and PyPI advisory gate remain separate. Solidity/Foundry and native OS advisory coverage is still incomplete; do not infer a clean vulnerability status from this inventory.
+
+## Positive Bubblewrap proof
+
+A green hosted GitHub Actions integration job can represent the expected fail-closed behavior when the hosted runner denies user namespaces. It does not prove successful namespace isolation.
+
+The manual `sandbox-host-validation` workflow is deliberately restricted to an operator-managed runner carrying all labels:
+
+```text
+self-hosted, linux, x64, aegischain-bwrap
+```
+
+Before registering that runner:
+
+1. Use a dedicated, disposable Linux VM or host with user namespaces enabled and Bubblewrap installed.
+2. Do not use a workstation containing credentials, production datasets, wallets, SSH agents, or other sensitive state.
+3. Restrict runner access to trusted maintainers; never route pull-request code or unreviewed branches to it.
+4. Prefer an ephemeral runner that is destroyed after one job. Keep its runner service and host patched.
+5. Confirm the kernel and user-namespace configuration permits unprivileged Bubblewrap execution.
+
+The workflow checks out `main` only, runs `aegis sandbox-doctor`, and **requires** the doctor to report `available`, network isolation, and a read-only workspace before it runs the specialist integration suite. It preserves host capability context, doctor output, test logs, and SHA-256 checksums.
+
+A successful run is evidence for the recorded host and commit only. It is not a VM, kernel-integrity, or hostile-code escape guarantee. Do not weaken the fail-closed behavior to make an unsupported runner pass.
+
+## Operator invocation
+
+After a dedicated runner with the labels above is online, run the `sandbox-host-validation` workflow manually from the Actions tab. The workflow has no user-supplied shell inputs and does not scan third-party systems or connect to public chains.

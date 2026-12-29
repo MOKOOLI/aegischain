@@ -13,12 +13,12 @@ This checklist is a release gate, not a statement that AegisChain is production-
 ## 2. Required automated validation
 - [ ] Run the full Python test suite on the exact release candidate SHA.
 - [ ] Run Foundry tests and Slither static analysis on the exact release candidate SHA.
-- [ ] Run repository hygiene, dependency, and workflow checks.
+- [ ] Run repository hygiene, dependency, and workflow checks.\n- [ ] Retain the native OS/Foundry provenance artifact; do not treat it as an SBOM or advisory scan.
 - [ ] Retain raw CI run URLs, job summaries, and test counts.
 - [ ] Confirm no required job is skipped, cancelled, or merely queued.
 
 ## 3. Sandbox and execution-boundary validation
-- [ ] On a supported Linux host, run the sandbox preflight and retain the complete output.
+- [ ] On a supported Linux host, run the sandbox preflight and retain the complete output.\n- [ ] Run the manual positive Bubblewrap workflow on a dedicated runner labelled `aegischain-bwrap`; verify its exact source SHA and checksummed evidence artifact.
 - [ ] Demonstrate a successful Bubblewrap namespace execution on a host where the required kernel features are available.
 - [ ] Demonstrate that unavailable namespace / runtime configuration fails closed, with no in-process fallback.
 - [ ] Test child metadata spoofing, malformed worker responses, duplicate JSON keys, invalid Unicode, and response-size limits.
@@ -52,7 +52,7 @@ Hosted CI may only exercise the expected fail-closed path when runner namespace 
 - [ ] Do not claim production readiness, comprehensive detection, or guaranteed isolation without separate evidence.
 
 ## Current known release blockers
-- A positive Bubblewrap execution on a supported host has not yet been independently demonstrated in the retained evidence available to this project.
+- A positive Bubblewrap execution on a supported host has not yet been independently demonstrated; the manual workflow requires an operator-managed runner labelled `aegischain-bwrap`.\n- Native OS package provenance is captured, but Solidity/Foundry and native OS advisory scanning is not yet implemented.
 - Production identity / signature-verification services and production RAG infrastructure are not bundled.
 - AI and ML findings remain advisory; human review and independent reproduction are required.
 - No GitHub Release has been published as part of this integration work.

@@ -58,13 +58,13 @@ The `Python SBOM and dependency advisory gate` job in `.github/workflows/securit
 
 The job records the pip-audit tool version, advisory service, scan start/end timestamps, and exit code. The job fails when the audit tool finds known vulnerabilities (exit code 1), while preserving the JSON report first. Operational audit failures (exit codes greater than 1) fail immediately. The PyPI advisory service does not expose a versioned database snapshot timestamp through this CLI; the scan timestamps therefore identify when the query was made, not the publication time of each advisory. A successful job means only that this scanner/database returned no known findings for the audited Python environment at that run; it does not cover Solidity dependency vulnerabilities, native OS libraries, malicious packages, or unknown vulnerabilities. The Slither JSON artifact remains analyzer evidence and is not an SBOM.
 
-The workflow has been committed to a feature branch and must pass its own CI before this automation is treated as validated on the default branch. No SBOM artifact is claimed until that workflow run succeeds.
+The Python SBOM job is validated on the default branch. A separate native provenance job now records the Ubuntu runner's installed dpkg package snapshot and Foundry/solc configuration, remappings, dependency tree, and recursive submodule revisions with checksums. This snapshot is an inventory, not a CycloneDX SBOM and not an advisory scan. Solidity/Foundry and native OS vulnerability coverage remains open; a successful Python audit must never be presented as coverage of those ecosystems.
 
 ## Acceptance checklist
 
 - [ ] SBOM generated from the exact candidate environment.
 - [ ] Runtime, optional, and build dependencies classified.
-- [ ] Foundry and compiler provenance recorded.
+- [ ] Foundry and compiler provenance recorded.\n- [ ] Native OS package inventory retained and explicitly distinguished from an SBOM or advisory scan.\n- [ ] Solidity/Foundry and native OS advisory coverage completed or explicitly listed as a release blocker.
 - [ ] Advisory scan completed with timestamped database/version metadata.
 - [ ] Every actionable advisory triaged.
 - [ ] SBOM, scan report, and release artifact checksums verified.

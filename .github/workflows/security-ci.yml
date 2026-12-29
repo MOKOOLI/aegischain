@@ -248,3 +248,61 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Execute all four specialist isolation or fail-closed integration checks
         run: python -m pytest python_tests/test_sandbox_integration.py -vv -s
+
+
+  native-provenance:
+    name: Native OS and Foundry provenance inventory
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout exact source and submodules
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+      - name: Capture host, OS package, compiler, and Foundry dependency provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-provenance
+          {
+            echo "source_commit=$(git rev-parse HEAD)"
+            echo "captured_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "runner_os=${RUNNER_OS}"
+            echo "runner_arch=${RUNNER_ARCH}"
+            echo "kernel=$(uname -srvm)"
+            echo "forge=$(forge --version | head -n 1)"
+            echo "cast=$(cast --version | head -n 1)"
+            echo "solc=$(forge config --json | python -c 'import json,sys; print(json.load(sys.stdin).get("solc", "not-reported"))')"
+            echo "solc_binary=$(solc --version | tr '\n' ' ')"
+          } > native-provenance/host-and-toolchain.txt
+          cp /etc/os-release native-provenance/os-release.txt
+          dpkg-query -W -f='${binary:Package}\t${Version}\t${Architecture}\n' | sort > native-provenance/dpkg-packages.tsv
+          git submodule status --recursive > native-provenance/git-submodules.txt
+          forge config --json > native-provenance/foundry-config.json
+          forge remappings > native-provenance/foundry-remappings.txt
+          forge tree > native-provenance/foundry-dependency-tree.txt
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          rows = []
+          for line in Path("native-provenance/dpkg-packages.tsv").read_text(encoding="utf-8").splitlines():
+              fields = line.split("\t")
+              if len(fields) == 3:
+                  rows.append({"name": fields[0], "version": fields[1], "architecture": fields[2]})
+          Path("native-provenance/dpkg-packages.json").write_text(
+              json.dumps({"inventory_type": "dpkg-installed-package-snapshot", "components": rows},
+                         indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          print(f"Recorded {len(rows)} installed dpkg package records.")
+          PY
+          (cd native-provenance && sha256sum * > SHA256SUMS.txt)
+          (cd native-provenance && sha256sum -c SHA256SUMS.txt)
+      - name: Upload native provenance snapshot
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-provenance-evidence
+          path: native-provenance/
+          if-no-files-found: error
+          retention-days: 30

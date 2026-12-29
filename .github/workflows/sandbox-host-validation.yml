@@ -1,0 +1,80 @@
+name: sandbox-host-validation
+
+on:
+  workflow_dispatch:
+
+# This workflow is intentionally manual and only runs on an operator-managed,
+# dedicated Linux runner. Never route untrusted pull-request code to this runner.
+permissions:
+  contents: read
+
+concurrency:
+  group: sandbox-host-validation
+  cancel-in-progress: false
+
+jobs:
+  positive-bubblewrap:
+    name: Positive Bubblewrap isolation proof
+    runs-on: [self-hosted, linux, x64, aegischain-bwrap]
+    timeout-minutes: 15
+    steps:
+      - name: Checkout reviewed default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Record host capability context
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p sandbox-host-evidence
+          {
+            echo "source_commit=$(git rev-parse HEAD)"
+            echo "captured_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "kernel=$(uname -srvm)"
+            echo "architecture=$(uname -m)"
+            echo "bubblewrap=$(bwrap --version)"
+            echo "unprivileged_userns_clone=$(cat /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null || echo unavailable)"
+            echo "max_user_namespaces=$(cat /proc/sys/user/max_user_namespaces 2>/dev/null || echo unavailable)"
+          } > sandbox-host-evidence/host-capabilities.txt
+          cat /etc/os-release >> sandbox-host-evidence/host-capabilities.txt
+      - name: Install test dependencies
+        run: python -m pip install -e ".[dev,ml]"
+      - name: Require a successful real sandbox preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          aegis sandbox-doctor \
+            --sandbox-python "$(command -v python)" \
+            --sandbox-runtime-root "$(python -c 'import sys; print(sys.prefix)')" \
+            --sandbox-runtime-root /usr \
+            | tee sandbox-host-evidence/sandbox-doctor.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          result = json.loads(Path("sandbox-host-evidence/sandbox-doctor.json").read_text(encoding="utf-8"))
+          if result.get("sandbox_status") != "available":
+              raise SystemExit("Positive Bubblewrap preflight was not demonstrated.")
+          if result.get("network_isolated") is not True or result.get("workspace_read_only") is not True:
+              raise SystemExit("Sandbox preflight did not prove network and workspace isolation.")
+          PY
+      - name: Run positive specialist and isolation integration tests
+        run: python -m pytest python_tests/test_sandbox_integration.py -vv -s | tee sandbox-host-evidence/integration-tests.txt
+      - name: Check evidence checksums
+        if: always()
+        run: |
+          set -euo pipefail
+          test -s sandbox-host-evidence/host-capabilities.txt
+          (cd sandbox-host-evidence && sha256sum * > SHA256SUMS.txt)
+          (cd sandbox-host-evidence && sha256sum -c SHA256SUMS.txt)
+      - name: Upload positive sandbox evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: positive-bubblewrap-host-evidence
+          path: sandbox-host-evidence/
+          if-no-files-found: error
+          retention-days: 30
