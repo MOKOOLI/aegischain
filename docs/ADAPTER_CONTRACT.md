@@ -43,4 +43,4 @@ A zero-finding result must never be interpreted as proof of security. Coverage a
 
 ## Initial implementation boundary
 
-The adapter contract and tests are infrastructure only. They do not add a new scanner. The existing Slither JSON normalizer remains an importer for analyzer output and does not invoke Slither itself. The first executable specialist adapter should be the local Foundry/EVM adapter, followed by deterministic AI-agent adversarial fixtures.
+The adapter contract is now used by an executable, local-only API configuration adapter in `src/aegischain/api_security.py`. It checks OpenAPI/Swagger JSON and selected JSON CORS settings without network access. The Slither JSON normalizer remains an importer for analyzer output and does not invoke Slither itself. A dedicated EVM adapter and a unified multi-adapter execution orchestrator remain future work; configured modules must not be presented as executed until an actual `AdapterResult` exists.
