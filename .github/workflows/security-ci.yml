@@ -310,6 +310,16 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
+          bom = json.loads(Path("native-provenance/vendored-dependencies.cdx.json").read_text(encoding="utf-8"))
+          assert bom.get("bomFormat") == "CycloneDX" and bom.get("specVersion") == "1.6"
+          props = {item["name"]: item["value"] for item in bom.get("metadata", {}).get("component", {}).get("properties", [])}
+          assert props.get("aegischain:advisory-status") == "not_scanned"
+          assert bom.get("compositions", [{}])[0].get("aggregate") == "incomplete"
+          print("Vendored dependency CycloneDX inventory validated; advisory coverage remains explicitly not_scanned.")
+          PY
+          python - <<'PY'
+          import json
+          from pathlib import Path
           bom = json.loads(Path("native-provenance/foundry-dependencies.cdx.json").read_text(encoding="utf-8"))
           assert bom.get("bomFormat") == "CycloneDX" and bom.get("specVersion") == "1.6"
           assert bom.get("metadata", {}).get("component", {}).get("name") == "AegisChain"
