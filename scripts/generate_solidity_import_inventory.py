@@ -94,11 +94,16 @@ def _inside(root: Path, candidate: Path) -> bool:
 
 
 def _safe_resolve(root: Path, candidate: Path) -> Path | None:
+    cursor = candidate
+    while cursor != root:
+        if cursor.is_symlink():
+            return None
+        cursor = cursor.parent
     try:
         resolved = candidate.resolve(strict=True)
     except (OSError, RuntimeError):
         return None
-    if not _inside(root, resolved) or not resolved.is_file() or candidate.is_symlink():
+    if not _inside(root, resolved) or not resolved.is_file():
         return None
     return resolved
 
