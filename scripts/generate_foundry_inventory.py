@@ -18,7 +18,7 @@ def parse_submodules(text: str) -> list[dict[str, str]]:
     for line in text.splitlines():
         if not line.strip():
             continue
-        match = re.match(r"^([ +-U]?)([0-9a-fA-F]{40})\s+(\S+)(?:\s+\(([^)]+)\))?$", line)
+        match = re.match(r"^([- +U]?)([0-9a-fA-F]{40})\s+(\S+)(?:\s+\(([^)]+)\))?$", line)
         if not match:
             raise ValueError(f"Unrecognized git submodule status line: {line!r}")
         prefix, revision, path, description = match.groups()
