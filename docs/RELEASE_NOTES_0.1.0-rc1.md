@@ -2,8 +2,10 @@
 
 **Status:** Release-candidate documentation only. No GitHub Release or version tag has been published. This is not a production-readiness declaration.
 
-**Latest validated main baseline:** `6abf609ac58e25aab4b7f4ebe8b68ed99b7e6ac3`  
-**Security CI:** [run 52436968122](https://github.com/MOKOOLI/aegischain/actions/runs/52436968122) — completed successfully, all 7 jobs passed.
+**Latest validated main commit:** `6654ec45f383e7c59631b54f7b9a7e51ffccf7aa`
+
+- **Security CI:** [run 52439928273](https://github.com/MOKOOLI/aegischain/actions/runs/52439928273) — all 7 jobs passed on the exact main commit.
+- **Python distribution validation:** [run 52439928454](https://github.com/MOKOOLI/aegischain/actions/runs/52439928454) — wheel and source distribution built, metadata checked, clean-environment installation and CLI smoke tests passed.
 
 ## Included capabilities
 
@@ -15,25 +17,34 @@
 - Local data profiling, ML evaluation/robustness, graph and temporal graph analysis, and conservative cross-domain correlation.
 - Opt-in Bubblewrap execution for built-in specialists, strict worker protocol validation, and fail-closed behavior when isolation prerequisites are unavailable.
 - Python CLI wheel and source distribution with clean-environment installation and smoke-test validation.
+- CycloneDX 1.7 Python runtime/CI SBOMs and a scoped CycloneDX 1.6 Foundry toolchain/submodule inventory.
 
-## Latest main CI evidence
+## Latest exact-main validation evidence
 
-- Python: **364 passed**.
+- Python: **368 passed**.
 - Foundry: **19 passed, 0 failed, 0 skipped** across 3 suites.
-- Bubblewrap integration: **5 passed**. The hosted runner denied namespace creation in the specialist execution checks; these tests establish fail-closed behavior, not positive sandbox isolation.
-- Repository hygiene: passed.
-- Slither: 14 contracts, 102 detectors, 17 raw results. These are analyzer results, not 17 confirmed vulnerabilities; see the first-pass triage document.
-- Native provenance: Ubuntu runner package inventory, kernel/architecture, Foundry/Cast/solc versions, configuration, remappings, and dependency tree retained with checksums.
+- Bubblewrap integration: **5 passed**. All four specialist execution checks followed the expected fail-closed path because the hosted runner denied user-namespace creation; the doctor reported isolation unavailable. This is not positive sandbox proof.
+- Repository hygiene: passed; external GitHub Actions references remain pinned to full commit SHAs.
+- Slither: 14 contracts, 102 detectors, 17 raw results. These are analyzer results, not 17 confirmed vulnerabilities.
 - Python SBOM: CycloneDX 1.7, 12 runtime components and 64 CI-environment components.
-- Python dependency audit: pip-audit 2.10.1 checked 63 dependencies against PyPI; 0 known vulnerabilities were returned at the scan time.
+- Python dependency audit: pip-audit 2.10.1 checked 63 dependencies against PyPI; **0 known vulnerabilities** were returned at scan time.
+- Foundry inventory: CycloneDX 1.6 records Foundry Forge 1.11.0, Cast 1.11.0, solc 0.8.24, and a digest for 15 Solidity source units. No Git submodules are declared at this commit. Its composition is intentionally **incomplete**: it does not resolve all Solidity imports or vendored dependencies and is not a vulnerability scan.
+- Native runner scan: pinned Trivy 0.77.0 scanned the ephemeral Ubuntu GitHub Actions runner root filesystem for OS-package findings. The report contains 37,519 raw matches, 4,735 unique vulnerability IDs, 894 unique Critical/High IDs, and 414 affected package names. These are runner-image matches, not confirmed AegisChain application vulnerabilities; they require triage and do not establish the security of any deployment OS.
 
-The native package snapshot is not a CycloneDX SBOM and does not scan OS package vulnerabilities. Python audit results do not cover Solidity/Foundry or native OS advisories.
+## Exact-main evidence artifacts
+
+- [Validated Python distributions](https://github.com/MOKOOLI/aegischain/actions/runs/52439928454/artifacts/18111271200)
+- [Native provenance, Foundry CycloneDX, and Trivy evidence](https://github.com/MOKOOLI/aegischain/actions/runs/52439928273/artifacts/18111115771)
+- [Python SBOM and PyPI audit evidence](https://github.com/MOKOOLI/aegischain/actions/runs/52439928273/artifacts/18109643853)
+- [Slither evidence](https://github.com/MOKOOLI/aegischain/actions/runs/52439928273/artifacts/18111211564)
+
+The distribution archive and native/SBOM artifacts were downloaded and their internal SHA-256 manifests independently verified. These are CI artifacts, not a public GitHub Release or PyPI publication.
 
 ## Known limitations and release blockers
 
-- Positive Bubblewrap namespace execution on a supported dedicated Linux host has not yet been demonstrated. Hosted CI only confirms the fail-closed path.
-- Solidity/Foundry and native OS advisory scanning remains incomplete.
-- The native OS package inventory is provenance evidence, not an SBOM or vulnerability scan.
+- Positive Bubblewrap namespace execution on a supported dedicated Linux host has not yet been demonstrated. Hosted CI confirms fail-closed behavior only. See [dedicated runner setup](SELF_HOSTED_BUBBLEWRAP_RUNNER.md).
+- Solidity/Foundry/solc vulnerability advisory coverage is incomplete. The Foundry inventory is scoped and explicitly marked incomplete.
+- The Trivy scan covers the ephemeral CI runner image only. Findings need triage, and supported deployment OS targets still need separate scanning.
 - No production identity provider, signed approval service, production RAG provider, or hosted model integration is bundled.
 - Chain intelligence uses local/injected data; provider authenticity and network consensus are not independently established.
 - ML, graph, chain, and AI outputs remain advisory. Human review and independent reproduction are mandatory.

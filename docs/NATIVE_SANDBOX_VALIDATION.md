@@ -14,6 +14,8 @@ The dpkg snapshot is a host package inventory, **not** a CycloneDX SBOM. The sep
 
 ## Positive Bubblewrap proof
 
+For operator-managed runner preparation, isolation boundaries, registration, and manual workflow execution, follow [Dedicated Bubblewrap runner setup](SELF_HOSTED_BUBBLEWRAP_RUNNER.md).
+
 A green hosted GitHub Actions integration job can represent the expected fail-closed behavior when the hosted runner denies user namespaces. It does not prove successful namespace isolation.
 
 The manual `sandbox-host-validation` workflow is deliberately restricted to an operator-managed runner carrying all labels:
