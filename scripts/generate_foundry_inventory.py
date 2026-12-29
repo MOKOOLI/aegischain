@@ -18,7 +18,7 @@ def parse_submodules(text: str) -> list[dict[str, str]]:
     for line in text.splitlines():
         if not line.strip():
             continue
-        match = re.match(r"^([ +-U]?)([0-9a-fA-F]{40})\\s+(\\S+)(?:\\s+\\(([^)]+)\\))?$", line)
+        match = re.match(r"^([ +-U]?)([0-9a-fA-F]{40})\s+(\S+)(?:\s+\(([^)]+)\))?$", line)
         if not match:
             raise ValueError(f"Unrecognized git submodule status line: {line!r}")
         prefix, revision, path, description = match.groups()
@@ -28,7 +28,7 @@ def parse_submodules(text: str) -> list[dict[str, str]]:
 def parse_solidity_source_units(text: str) -> list[dict[str, str]]:
     units = {}
     for line in text.splitlines():
-        match = re.match(r"^\\s*(?:[├└]──\\s*)?(.+?\\.sol)\\s+=([^\\s]+)\\s*$", line)
+        match = re.match(r"^\s*(?:[├└]──\s*)?(.+?\.sol)\s+=([^\s]+)\s*$", line)
         if match:
             path, compiler = match.groups()
             units[path] = compiler
@@ -115,7 +115,7 @@ def main() -> int:
                     submodules_text=submodules, forge_tree_text=forge_tree,
                     timestamp=args.timestamp or datetime.now(timezone.utc).replace(microsecond=0).isoformat())
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(bom, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    args.output.write_text(json.dumps(bom, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({"output": str(args.output), "source_commit": args.source_commit,
                       "foundry_submodules": len(parse_submodules(submodules)),
                       "solidity_source_units": len(parse_solidity_source_units(forge_tree)),
