@@ -47,10 +47,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python_prefix="$(python -c 'import sys; print(sys.prefix)')"
+          if [[ "$python_prefix" == "/usr" || "$python_prefix" == /usr/* ]]; then
+            runtime_args=(--sandbox-runtime-root /usr)
+          else
+            runtime_args=(--sandbox-runtime-root "$python_prefix" --sandbox-runtime-root /usr)
+          fi
           aegis sandbox-doctor \
             --sandbox-python "$(command -v python)" \
-            --sandbox-runtime-root "$(python -c 'import sys; print(sys.prefix)')" \
-            --sandbox-runtime-root /usr \
+            "${runtime_args[@]}" \
             | tee sandbox-host-evidence/sandbox-doctor.json
           python - <<'PY'
           import json
@@ -62,7 +67,10 @@ jobs:
               raise SystemExit("Sandbox preflight did not prove network and workspace isolation.")
           PY
       - name: Run positive specialist and isolation integration tests
-        run: python -m pytest python_tests/test_sandbox_integration.py -vv -s | tee sandbox-host-evidence/integration-tests.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pytest python_tests/test_sandbox_integration.py -vv -s | tee sandbox-host-evidence/integration-tests.txt
       - name: Check evidence checksums
         if: always()
         run: |
