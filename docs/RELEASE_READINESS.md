@@ -14,7 +14,7 @@ This checklist is a release gate, not a statement that AegisChain is production-
 - [ ] Run the full Python test suite on the exact release candidate SHA.
 - [ ] Run Foundry tests and Slither static analysis on the exact release candidate SHA.
 - [ ] Run repository hygiene, dependency, and workflow checks.
-- [ ] Retain native OS provenance and Trivy evidence; treat the runner scan as CI-image-only. Retain the scoped Foundry CycloneDX inventory and resolve its incomplete composition before claiming full Solidity dependency coverage.
+- [ ] Retain native OS provenance, Trivy evidence, the scoped Foundry toolchain/submodule CycloneDX inventory, and the source-level Solidity import inventory. Treat Trivy as CI-image-only. Resolve exact identities and versions for all external Solidity imports and vendored dependencies, produce a complete package SBOM, and run an ecosystem-appropriate advisory scan before claiming full Solidity dependency coverage.
 - [ ] Retain raw CI run URLs, job summaries, and test counts.
 - [ ] Verify each downloaded evidence artifact with `python scripts/validate_evidence_bundle.py <artifact-directory>`; preserve the original artifact and compare its recorded source SHA.
 - [ ] Confirm no required job is skipped, cancelled, or merely queued.
@@ -56,6 +56,7 @@ Hosted CI may only exercise the expected fail-closed path when runner namespace 
 
 ## Current known release blockers
 - A positive Bubblewrap execution on a supported host has not yet been independently demonstrated; the manual workflow requires an operator-managed runner labelled `aegischain-bwrap`.
+- The Solidity source/import inventory now hashes 15 source files and resolves all 12 import references in the current main snapshot. It is not a package SBOM or advisory scan; external package identity/version resolution and vendored dependency discovery remain open.
 - Native OS provenance and an informational Trivy scan of the ephemeral Ubuntu CI runner rootfs are captured. Findings still require triage and are not application vulnerabilities by default; this is not coverage of supported deployment OS targets. A scoped Foundry CycloneDX inventory now records the toolchain and submodule state, but is marked incomplete and is not an advisory scan.
 - Production identity / signature-verification services and production RAG infrastructure are not bundled.
 - AI and ML findings remain advisory; human review and independent reproduction are required.
