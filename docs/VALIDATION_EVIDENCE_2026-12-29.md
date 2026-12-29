@@ -22,7 +22,7 @@
 
 ## Slither interpretation
 
-The Slither step runs with `--fail-none`; workflow success means analysis and evidence normalization completed, not that no findings exist. The 17 reported results are untriaged analyzer outputs. Do not call them confirmed vulnerabilities or dismiss them as false positives without reviewing the retained JSON artifact and reproducing relevant behavior.
+The Slither step runs with `--fail-none`; workflow success means analysis and evidence normalization completed, not that no findings exist. A source-level first-pass disposition of all 17 results is recorded in [Slither triage](SLITHER_TRIAGE_2026-12-29.md). These are not automatically confirmed vulnerabilities; dispositions must be revisited when source changes and independently reproduced for any external target.
 
 - Artifact: `slither-evidence`
 - Artifact ID: `18105683031`
