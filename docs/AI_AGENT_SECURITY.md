@@ -46,7 +46,19 @@ The executable corpus currently covers:
 - untrusted/poisoned sources;
 - stale documents, missing citations, and malformed content digests.
 
-Planned corpus entries cover memory poisoning, inter-agent message spoofing, unsafe output handling, tool/skill supply-chain compromise, and resource exhaustion. Their presence in the corpus is not evidence that these controls have been implemented.
+The corpus now has 15 executable deterministic scenarios, including memory poisoning, inter-agent message spoofing, unsafe output handling, tool/skill supply-chain compromise, and resource exhaustion. These are bounded local policy tests, not production integration or proof of immunity.
+
+### Additional deterministic guardrails
+
+The local `agent_hardening` module adds bounded policy primitives for five additional threat classes:
+
+- **Memory poisoning:** rejects untrusted or unapproved memory proposals, binds the proposing principal to the authenticated principal, and requires a content digest and validated approval.
+- **Inter-agent spoofing:** checks sender allowlisting, recipient audience, message digest, lifetime, and an injected verifier that must atomically consume the message ID.
+- **Unsafe tool output:** accepts only bounded, strict UTF-8 JSON objects/arrays, rejects duplicate keys, non-finite numbers, active-markup patterns, control characters, excessive nesting, and excessive node/byte counts. It returns metadata only, never the parsed payload.
+- **Tool/skill supply chain:** requires exact version and digest pins, trusted publisher, signature-verifier success, and capabilities within an approved allowlist; otherwise the component is quarantined.
+- **Resource exhaustion:** compares host-measured step, elapsed-time, context, output, and retry counters against explicit hard budgets.
+
+These controls are deterministic decision helpers. They do not persist memory, authenticate agent identities, verify signatures themselves, install or execute components, sanitize HTML for every output context, or enforce runtime budgets. The caller must enforce decisions at the actual side-effect boundary, use production-grade verifiers and atomic replay storage, context-encode rendered output, and measure resources in the execution host.
 
 ## Mandatory controls
 

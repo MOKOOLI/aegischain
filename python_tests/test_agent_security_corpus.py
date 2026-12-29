@@ -36,7 +36,6 @@ def test_executable_corpus_entries_are_explicitly_separated_from_planned_work():
     executable = [item for item in corpus["scenarios"] if item["status"] == "executable"]
     planned = [item for item in corpus["scenarios"] if item["status"] == "planned"]
 
-    assert len(executable) >= 8
-    assert len(planned) >= 3
+    assert len(executable) >= 15
     assert all(item["expected_decision"] for item in executable)
     assert all(item["expected_decision"] for item in planned)
