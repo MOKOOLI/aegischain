@@ -41,13 +41,9 @@ The initial chain-intelligence core accepts normalized block/event batches throu
 
 A deterministic, no-paid-API adversarial corpus now covers tool allowlisting, action-bound destructive approvals, approval replay resistance, and RAG tenant/source/freshness/citation gates. Scenario status distinguishes executable tests from planned coverage. No model is trusted to authorize its own tools, and no production identity provider, cryptographic approval service, or sandbox is bundled. See [AI and Agent Security](docs/AI_AGENT_SECURITY.md) and [the scenario corpus](examples/ai-agent-security-corpus.json).
 
-## AI and agent security corpus
-
-A deterministic, no-paid-API adversarial corpus now covers tool allowlisting, action-bound destructive approvals, approval replay resistance, and RAG tenant/source/freshness/citation gates. Scenario status distinguishes executable tests from planned coverage. No model is trusted to authorize its own tools, and no production identity provider, cryptographic approval service, or sandbox is bundled. See [AI and Agent Security](docs/AI_AGENT_SECURITY.md) and [the scenario corpus](examples/ai-agent-security-corpus.json).
-
 ## Initial smart-contract lab
 
-The first milestone will include:
+The repository currently includes:
 - A deliberately vulnerable vault fixture for local testing only.
 - A corrected vault using checks-effects-interactions.
 - A Foundry regression test demonstrating the reentrancy failure and secure behavior.
@@ -58,12 +54,13 @@ The first milestone will include:
 ## Repository layout
 
 ```text
-contracts/
-  vulnerable/
-  secure/
-test/
-docs/
-.github/workflows/
+contracts/          # vulnerable and corrected local Solidity fixtures
+src/aegischain/     # Python finding, policy, evidence, adapter and CLI modules
+python_tests/       # Python unit, policy and integration tests
+test/               # Foundry Solidity tests
+docs/               # architecture, threat model, operator and release guides
+examples/           # synthetic local-only assessment manifests and data
+.github/workflows/  # pinned, least-privilege CI workflows
 ```
 
 A Python finding model, Slither JSON normalizer, SARIF exporter, and fail-closed agent tool-policy primitive are included. Imported analyzer findings remain **unverified** until independently reproduced. Additional analyzers and services will be introduced only when their interfaces, threat models, and tests are ready.
@@ -122,7 +119,7 @@ aegis verify-evidence --manifest build/aegis-report/evidence-manifest.json --wor
 aegis audit-chain-snapshot --input examples/local-chain-snapshot.json
 ```
 
-AegisChain is designed around one coordinated assessment and one evidence-linked report across EVM/blockchain, AI/agents, AppSec/API, cloud/container, supply chain, cryptography, data science/ML, data governance, and operational resilience. See [Data Intelligence](docs/DATA_INTELLIGENCE.md), [Graph Intelligence](docs/GRAPH_INTELLIGENCE.md), [Model Evaluation](docs/MODEL_EVALUATION.md), [Model Card Template](docs/MODEL_CARD_TEMPLATE.md), and [Career Portfolio Guide](docs/CAREER_PORTFOLIO.md) for the analytics engines and portfolio walkthrough. See [the Unified Assessment Model](docs/UNIFIED_ASSESSMENT_MODEL.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [evidence provenance and linked integrity verification](docs/EVIDENCE_PROVENANCE.md), [detached Ed25519 evidence signatures and trusted signer registry](docs/EVIDENCE_SIGNATURES.md), [trusted signer registry and revocation policy](docs/EVIDENCE_TRUST_REGISTRY.md), [cross-domain correlation](docs/CROSS_DOMAIN_CORRELATION.md), [local chain integrity audit](docs/CHAIN_INTEGRITY.md), [chain audit validation](docs/CHAIN_INTEGRITY_VALIDATION.md), [sandboxed model robustness](docs/SANDBOXED_MODEL_ROBUSTNESS.md), [sandboxed model evaluation](docs/SANDBOXED_MODEL_EVALUATION.md), [sandboxed data and graph intelligence](docs/SANDBOXED_DATA_GRAPH_INTELLIGENCE.md), [sandbox host preflight](docs/SANDBOX_PREFLIGHT.md), [strict adapter sandbox and worker protocol](docs/ADAPTER_SANDBOX.md), [execution provenance and isolation ledger](docs/EXECUTION_PROVENANCE.md), [AI/agent security](docs/AI_AGENT_SECURITY.md), and [security policy](SECURITY.md).
+AegisChain is designed around one coordinated assessment and one evidence-linked report across EVM/blockchain, AI/agents, AppSec/API, cloud/container, supply chain, cryptography, data science/ML, data governance, and operational resilience. See [Data Intelligence](docs/DATA_INTELLIGENCE.md), [Graph Intelligence](docs/GRAPH_INTELLIGENCE.md), [Model Evaluation](docs/MODEL_EVALUATION.md), [Model Card Template](docs/MODEL_CARD_TEMPLATE.md), and [Career Portfolio Guide](docs/CAREER_PORTFOLIO.md) for the analytics engines and portfolio walkthrough. See [the Unified Assessment Model](docs/UNIFIED_ASSESSMENT_MODEL.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [evidence provenance and linked integrity verification](docs/EVIDENCE_PROVENANCE.md), [detached Ed25519 evidence signatures and trusted signer registry](docs/EVIDENCE_SIGNATURES.md), [trusted signer registry and revocation policy](docs/EVIDENCE_TRUST_REGISTRY.md), [cross-domain correlation](docs/CROSS_DOMAIN_CORRELATION.md), [local chain integrity audit](docs/CHAIN_INTEGRITY.md), [chain audit validation](docs/CHAIN_INTEGRITY_VALIDATION.md), [sandboxed model robustness](docs/SANDBOXED_MODEL_ROBUSTNESS.md), [sandboxed model evaluation](docs/SANDBOXED_MODEL_EVALUATION.md), [sandboxed data and graph intelligence](docs/SANDBOXED_DATA_GRAPH_INTELLIGENCE.md), [sandbox host preflight](docs/SANDBOX_PREFLIGHT.md), [strict adapter sandbox and worker protocol](docs/ADAPTER_SANDBOX.md), [execution provenance and isolation ledger](docs/EXECUTION_PROVENANCE.md), [AI/agent security](docs/AI_AGENT_SECURITY.md), and [security policy](SECURITY.md), and [first-pass Slither triage](docs/SLITHER_TRIAGE_2026-12-29.md).
 
 ## Responsible use
 
@@ -130,7 +127,7 @@ Use the lab only on systems and contracts you own or are explicitly authorized t
 
 ## Roadmap
 
-See [docs/ROADMAP.md](docs/ROADMAP.md). Roadmap items are intentions, not claims of existing functionality. Before tagging or publishing a release, follow the evidence-based [release readiness checklist](docs/RELEASE_READINESS.md).
+See [docs/ROADMAP.md](docs/ROADMAP.md). Roadmap items are intentions, not claims of existing functionality. For the current candidate, see the [0.1.0-rc1 release notes](docs/RELEASE_NOTES_0.1.0-rc1.md) and [recorded CI validation evidence](docs/VALIDATION_EVIDENCE_2026-12-29.md). Before tagging or publishing a release, follow the evidence-based [release readiness checklist](docs/RELEASE_READINESS.md).
 
 ## License
 
