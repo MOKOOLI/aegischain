@@ -39,7 +39,7 @@ The initial chain-intelligence core accepts normalized block/event batches throu
 
 ## AI and agent security corpus
 
-A deterministic, no-paid-API adversarial corpus now covers tool allowlisting, action-bound destructive approvals, approval replay resistance, and RAG tenant/source/freshness/citation gates. Scenario status distinguishes executable tests from planned coverage. No model is trusted to authorize its own tools, and no production identity provider, cryptographic approval service, or sandbox is bundled. See [AI and Agent Security](docs/AI_AGENT_SECURITY.md) and [the scenario corpus](examples/ai-agent-security-corpus.json).
+A deterministic, no-paid-API adversarial corpus now has 15 executable scenarios covering tool allowlisting, action-bound approvals, RAG boundaries, memory-poisoning controls, inter-agent message verification boundaries, strict tool-output validation, tool/skill integrity, and resource budgets. The additional hardening module exposes decision primitives only; no production identity provider, signature service, memory store, component installer, or runtime enforcement service is bundled. See [AI and Agent Security](docs/AI_AGENT_SECURITY.md) and [the scenario corpus](examples/ai-agent-security-corpus.json).
 
 ## Initial smart-contract lab
 

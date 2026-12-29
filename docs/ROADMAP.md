@@ -37,8 +37,8 @@ The current chain-intelligence core uses injected/local synthetic data. It does 
 - [x] Canonical action digest binding for destructive-action approval receipts.
 - [x] Expiry, replay, and verifier-failure checks through an injected verifier interface.
 - [x] Local RAG metadata gate for tenant isolation, source trust flags, freshness, content digest format, and citations.
-- [x] Ten executable scenarios in the deterministic, no-paid-model-API corpus.
-- [ ] Implement the five planned scenarios: memory poisoning, inter-agent spoofing, unsafe output handling, tool/skill supply-chain compromise, and resource exhaustion.
+- [x] Fifteen executable scenarios in the deterministic, no-paid-model-API corpus.
+- [x] Add deterministic memory-poisoning, inter-agent message verification, strict tool-output, tool/skill supply-chain, and resource-budget policy primitives with adversarial tests.
 - [ ] Add production identity, cryptographic approval verification, atomic nonce storage, authenticated tenant context, and action-digest revalidation at execution.
 - [ ] Add a production retrieval store and independently verify source signatures/content digests.
 
@@ -46,6 +46,7 @@ The local tests use a fake approval verifier. No production identity provider, s
 
 ## 5. Application and cloud security
 - [x] Initial local OpenAPI/Swagger JSON configuration analysis.
+- [x] Register API/OpenAPI, local AppSec configuration, and CI/secret hygiene adapters in the unified CLI; module execution remains manifest-gated.
 - [x] Repository hygiene checks, immutable workflow action references, and secret-like file rejection.
 - [x] Python SBOM and PyPI advisory gate.
 - [x] Native Ubuntu/Foundry provenance inventory with checksummed evidence.
@@ -59,7 +60,7 @@ No live cloud scanning, unauthorized DAST, or credential collection is enabled.
 
 ## 6. Cryptographic agility
 - [x] Initial source-level lexical cryptographic inventory.
-- [ ] Build machine-readable algorithm/protocol/library findings with evidence references.
+- [x] Emit separate machine-readable, evidence-linked signals for public-key algorithms/key agreement, protocols, libraries/providers, and symmetric/hash/KDF primitives.
 - [ ] Map migration readiness to NIST PQC standards and identify compatibility blockers.
 - [ ] Add interoperability and performance harnesses using established cryptographic libraries.
 - [ ] Do not implement custom cryptographic primitives.
