@@ -78,7 +78,8 @@ No live cloud scanning, unauthorized DAST, or credential collection is enabled.
 - [x] Bounded local directed edge-list ingestion.
 - [x] PageRank, weakly connected components, and robust degree-outlier signals.
 - [x] UTC hourly temporal-burst analysis and pseudonymized node identifiers.
-- [ ] Add community detection and carefully scoped temporal graph analysis.
+- [x] Add deterministic neighborhood-overlap community detection with a modularity gate and advisory-only findings.
+- [ ] Add bridge-node analysis and carefully scoped temporal graph analysis.
 - [ ] Evaluate graph neural-network research only with reproducible local fixtures.
 - [ ] Add cross-domain joins across chain, dependency, service, and agent graphs.
 
