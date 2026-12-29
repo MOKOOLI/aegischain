@@ -94,7 +94,7 @@ python -m aegischain.slither_json path/to/slither.json
 
 # Run the enabled local API, CI/secret, and cryptographic inventory specialists
 # (edit the explicit manifest modules and target paths before using on another workspace)
-aegis run-assessment --manifest examples/local-assessment.json --workspace-root . --output-dir build/aegis-report
+aegis run-assessment --manifest examples/local-static-security-assessment.json --workspace-root . --output-dir build/aegis-report
 
 # Check that this host can enforce the Bubblewrap isolation boundary
 aegis sandbox-doctor --sandbox-python /absolute/path/to/python --sandbox-runtime-root /absolute/path/to/python/runtime
