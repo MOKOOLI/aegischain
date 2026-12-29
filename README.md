@@ -16,8 +16,8 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 | Blockchain intelligence | Read-only event ingestion, header continuity, reorg signals, confirmation-depth audit | Local injected-source and snapshot checks; provider trust and consensus remain unverified |
 | DeFi and cross-chain | Oracle assumptions, proxy/storage risks, signature replay fixtures | Local EVM fixtures; no live bridge or public-chain deployment |
 | AI and LLM security | Tool authorization, approval policy, retrieval and prompt-injection test foundations | Initial policy and corpus primitives; no production LLM integration |
-| Application and cloud security | API configuration, container posture, CI/CD and SBOM inventory | Local static checks; no DAST or cloud API scanning |
-| Cryptographic agility | Source-level algorithm inventory and post-quantum migration readiness | Local lexical inventory; no runtime cryptographic verification |
+| Application and cloud security | API configuration, container posture, CI/CD and SBOM inventory | CLI-orchestrated local API/configuration and CI/secret heuristics; no DAST or cloud API scanning |
+| Cryptographic agility | Source-level algorithm inventory and post-quantum migration readiness | CLI-orchestrated local lexical inventory; no runtime cryptographic verification |
 | Data science and ML | Dataset profiling, drift, Isolation Forest, classifier evaluation, paired score robustness | Local profiling and model-evaluation adapters; all three ML specialists support opt-in Bubblewrap execution |
 | Graph intelligence | PageRank, connectivity, structural anomaly scoring, UTC temporal bursts | Local static and temporal edge-list adapters; opt-in Bubblewrap execution |
 | Cross-domain correlation | Shared-source hypotheses across security domains, commit-aware grouping | Deterministic, low-confidence correlation hints; no severity escalation |
@@ -91,6 +91,10 @@ python -m pip install -e ".[dev]"
 python -m pip install -e ".[signatures]"
 python -m pytest
 python -m aegischain.slither_json path/to/slither.json
+
+# Run the enabled local API, CI/secret, and cryptographic inventory specialists
+# (edit the explicit manifest modules and target paths before using on another workspace)
+aegis run-assessment --manifest examples/local-assessment.json --workspace-root . --output-dir build/aegis-report
 
 # Check that this host can enforce the Bubblewrap isolation boundary
 aegis sandbox-doctor --sandbox-python /absolute/path/to/python --sandbox-runtime-root /absolute/path/to/python/runtime

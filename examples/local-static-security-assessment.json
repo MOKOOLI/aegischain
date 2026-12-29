@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "assessment_id": "local-static-security-demo",
+  "authorization": {
+    "authorized": true,
+    "scope_description": "Local repository owned by the operator; static inspection only, no remote targets."
+  },
+  "targets": [
+    { "kind": "repository", "path": "." }
+  ],
+  "modules": {
+    "web_api_appsec": true,
+    "software_supply_chain": true,
+    "cryptography_pqc": true
+  }
+}
