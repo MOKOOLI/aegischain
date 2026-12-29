@@ -110,6 +110,18 @@ class EvidenceBundleVerifierTests(unittest.TestCase):
         with self.assertRaisesRegex(EvidenceValidationError, "symlink is not allowed"):
             verify_bundle(self.root)
 
+    def test_rejects_symlinked_parent_directory_even_for_manifest_entry(self):
+        external = self.root / "outside"
+        external.mkdir()
+        (external / "payload.txt").write_text("payload", encoding="utf-8")
+        (self.root / "linked-dir").symlink_to(external, target_is_directory=True)
+        digest = hashlib.sha256(b"payload").hexdigest()
+        (self.root / "SHA256SUMS.txt").write_text(
+            f"{digest}  linked-dir/payload.txt\\n", encoding="utf-8"
+        )
+        with self.assertRaisesRegex(EvidenceValidationError, "symlink is not allowed"):
+            verify_bundle(self.root, reject_unlisted=False)
+
     def test_rejects_directory_as_bundle(self):
         with tempfile.NamedTemporaryFile() as file:
             with self.assertRaises((EvidenceValidationError, NotADirectoryError, OSError)):
