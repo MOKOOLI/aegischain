@@ -6,7 +6,7 @@
 - Branch: `main`
 - Commit: `a4cbe464a46f5c1f8b8dac4e723681d38fb8ef85`
 - Workflow: `security-ci`
-- Run: [52430775908](https://github.com/MOKOOLI/aegischain/actions/runs/52430233386)
+- Run: [52430775908](https://github.com/MOKOOLI/aegischain/actions/runs/52430775908)
 - Overall conclusion: **success**
 - Required jobs: **5/5 successful**
 
