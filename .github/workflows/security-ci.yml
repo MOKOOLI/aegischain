@@ -123,6 +123,112 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  supply-chain:
+    name: Python SBOM and dependency advisory gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+      - name: Install project validation environment
+        run: python -m pip install -e ".[dev,ml,signatures]"
+      - name: Install pinned SBOM and advisory tools
+        run: python -m pip install "cyclonedx-bom==9.0.2" "pip-audit==2.10.1"
+      - name: Prepare evidence directory
+        run: mkdir -p supply-chain-evidence
+      - name: Generate runtime and CI-environment SBOMs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv .runtime-venv
+          .runtime-venv/bin/python -m pip install -e ".[ml,signatures]"
+          cyclonedx-py environment .runtime-venv/bin/python \
+            --pyproject pyproject.toml --add-python-runtime --spec-version 1.7 \
+            --output-reproducible --output-format JSON \
+            --output-file supply-chain-evidence/python-runtime.cdx.json
+          cyclonedx-py environment "$(command -v python)" \
+            --pyproject pyproject.toml --add-python-runtime --spec-version 1.7 \
+            --output-reproducible --output-format JSON \
+            --output-file supply-chain-evidence/python-ci-environment.cdx.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for path in sorted(Path("supply-chain-evidence").glob("*.cdx.json")):
+              bom = json.loads(path.read_text(encoding="utf-8"))
+              if bom.get("bomFormat") != "CycloneDX" or not bom.get("components"):
+                  raise SystemExit(f"Invalid or empty CycloneDX SBOM: {path}")
+              print(f"{path}: {len(bom['components'])} components; specVersion={bom.get('specVersion')}")
+          PY
+      - name: Record source and Foundry provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "source_commit=$(git rev-parse HEAD)"
+            echo "python=$(python --version 2>&1)"
+            echo "pip=$(python -m pip --version)"
+            echo "forge=$(forge --version | head -n 1)"
+            echo "cast=$(cast --version | head -n 1)"
+            echo "solc=$(forge config --json | python -c 'import json,sys; print(json.load(sys.stdin).get("solc", "not-reported"))')"
+            echo "submodules:"
+            git submodule status --recursive
+            echo "remappings:"
+            forge remappings
+          } > supply-chain-evidence/build-provenance.txt
+      - name: Audit installed Python validation environment
+        id: dependency-audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "scanner=$(pip-audit --version)"
+            echo "advisory_service=PyPI"
+            echo "scan_started_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > supply-chain-evidence/pip-audit-metadata.txt
+          set +e
+          pip-audit --local --format=json --output supply-chain-evidence/pip-audit.json
+          status=$?
+          set -e
+          {
+            echo "scan_finished_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "exit_code=$status"
+          } >> supply-chain-evidence/pip-audit-metadata.txt
+          echo "$status" > supply-chain-evidence/pip-audit-exit-code.txt
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          if [ "$status" -gt 1 ]; then
+            echo "pip-audit failed operationally (exit $status)." >&2
+            exit "$status"
+          fi
+      - name: Create evidence checksums
+        if: always()
+        run: |
+          set -euo pipefail
+          test -s supply-chain-evidence/python-runtime.cdx.json
+          test -s supply-chain-evidence/python-ci-environment.cdx.json
+          test -s supply-chain-evidence/build-provenance.txt
+          test -s supply-chain-evidence/pip-audit.json
+          (cd supply-chain-evidence && sha256sum *.json *.txt > SHA256SUMS.txt)
+      - name: Upload SBOM and advisory evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: supply-chain-evidence
+          path: supply-chain-evidence/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Fail when known dependency vulnerabilities are present
+        if: steps.dependency-audit.outputs.exit_code == '1'
+        run: |
+          echo "Known Python dependency vulnerabilities were found. Review the uploaded pip-audit evidence and triage every finding before release."
+          exit 1
+
   sandbox-integration:
     name: Bubblewrap adapter integration
     runs-on: ubuntu-latest
