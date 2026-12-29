@@ -65,13 +65,15 @@ class VendoredInventoryTests(unittest.TestCase):
                 "lockfileVersion": 3,
                 "packages": {
                     "": {"name": "fixture", "version": "1.0.0"},
-                    "node_modules/left-pad": {"name": "left-pad", "version": "1.3.0"},
+                    "node_modules/left-pad": {"name": "left-pad", "version": "1.3.0", "integrity": "sha512-fixture"},
                     "node_modules/@scope/tool": {"name": "@scope/tool", "version": "2.4.1"},
                 },
             }), encoding="utf-8")
             inventory = inventory_roots(workspace, ["lib"])
         versions = {item["name"]: item["version"] for item in inventory["packages"]}
         self.assertEqual(versions, {"@scope/tool": "2.4.1", "left-pad": "1.3.0"})
+        left_pad = next(item for item in inventory["packages"] if item["name"] == "left-pad")
+        self.assertEqual(left_pad["integrity"], "sha512-fixture")
         self.assertEqual(inventory["roots"][0]["status"], "inventoried")
 
     def test_cargo_lock_resolves_exact_versions_and_checksums(self):
