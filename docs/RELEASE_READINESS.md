@@ -16,6 +16,7 @@ This checklist is a release gate, not a statement that AegisChain is production-
 - [ ] Run repository hygiene, dependency, and workflow checks.
 - [ ] Retain native OS provenance and Trivy evidence; treat the runner scan as CI-image-only. Retain the scoped Foundry CycloneDX inventory and resolve its incomplete composition before claiming full Solidity dependency coverage.
 - [ ] Retain raw CI run URLs, job summaries, and test counts.
+- [ ] Verify each downloaded evidence artifact with `python scripts/validate_evidence_bundle.py <artifact-directory>`; preserve the original artifact and compare its recorded source SHA.
 - [ ] Confirm no required job is skipped, cancelled, or merely queued.
 
 ## 3. Sandbox and execution-boundary validation
