@@ -4,9 +4,9 @@
 
 The `CryptoInventoryAdapter` is registered in the `aegis run-assessment` CLI. It runs only when `cryptography_pqc` is explicitly enabled in the validated manifest. Its output is included in the unified JSON, Markdown, SARIF, and evidence-linked assessment reports.
 
-A bounded local source/config text inventory detects references to public-key algorithms and key-agreement mechanisms such as RSA, DSA, ECDSA, Ed25519, secp256k1, X25519, X448, ECDH, and Diffie-Hellman. Signals are normalized into the shared finding model with source path, line, algorithm name, target commit (when supplied), and explicit low confidence.
+A bounded local source/config text inventory now emits distinct machine-readable signals for four categories: public-key algorithms/key agreement (`CRYPTO-PQC-001`), transport/token/network protocols (`CRYPTO-PQC-002`), cryptographic libraries/providers (`CRYPTO-PQC-003`), and symmetric/hash/KDF primitives (`CRYPTO-PQC-004`). Each signal includes source path, line, normalized asset name/type, target commit when supplied, usage family, low confidence, and unverified status. Source-line contents are not copied into evidence.
 
-All results are informational and unverified. A token match does not prove that the algorithm is active, weakly configured, exposed, or exploitable.
+All results are informational and unverified. Protocol and provider references are context signals, not proof of a negotiated cipher suite or runtime use. Symmetric/hash references are tracked separately and are not automatically classified as quantum-vulnerable. A token match does not prove that an algorithm is active, weakly configured, exposed, or exploitable.
 
 ## Standards context
 
