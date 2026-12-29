@@ -51,6 +51,11 @@ The repository currently includes:
 
 **Never deploy the vulnerable fixture to a public or production network.**
 
+## Productization and release evidence
+
+- [Local desktop architecture](docs/LOCAL_DESKTOP_ARCHITECTURE.md) — proposed Tauri shell and Python sidecar, local IPC, data boundaries, and installer exit criteria. This is a design, not an existing desktop installer.
+- [SBOM and dependency release gate](docs/SBOM_RELEASE_GATE.md) — required software inventory, advisory triage, provenance, and checksum evidence. SBOM generation is not yet implemented.
+
 ## Repository layout
 
 ```text
