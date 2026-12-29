@@ -127,7 +127,7 @@ Use the lab only on systems and contracts you own or are explicitly authorized t
 
 ## Roadmap
 
-See [docs/ROADMAP.md](docs/ROADMAP.md). Roadmap items are intentions, not claims of existing functionality. Before tagging or publishing a release, follow the evidence-based [release readiness checklist](docs/RELEASE_READINESS.md).
+See [docs/ROADMAP.md](docs/ROADMAP.md). Roadmap items are intentions, not claims of existing functionality. For the current candidate, see the [0.1.0-rc1 release notes](docs/RELEASE_NOTES_0.1.0-rc1.md) and [recorded CI validation evidence](docs/VALIDATION_EVIDENCE_2026-12-29.md). Before tagging or publishing a release, follow the evidence-based [release readiness checklist](docs/RELEASE_READINESS.md).
 
 ## License
 
