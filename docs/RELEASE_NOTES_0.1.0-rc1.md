@@ -23,9 +23,9 @@ The candidate commit completed the repository's required GitHub Actions workflow
 - Foundry: **19 passed, 0 failed, 0 skipped** across 3 suites.
 - Bubblewrap adapter integration: **5 passed**. The hosted runner denied namespace creation in all four specialist execution checks; those checks verified the expected fail-closed behavior, not a successful isolated execution.
 - Repository hygiene: passed, including immutable action-reference and secret-like-file checks.
-- Slither: analyzed **14 contracts with 102 detectors** and reported **17 result(s)**. These are analyzer results, not 17 confirmed vulnerabilities; each result requires triage and independent verification. The CI artifact is retained as `slither-evidence` (artifact ID `18107450382`).
+- Slither: analyzed **14 contracts with 102 detectors** and reported **17 result(s)**. These are analyzer results, not 17 confirmed vulnerabilities; all 17 have a documented first-pass source-level disposition, and any external-target candidate still requires independent verification. The CI artifact is retained as `slither-evidence` (artifact ID `18107450382`).
 
-Full workflow evidence: [GitHub Actions run 52430775908](https://github.com/MOKOOLI/aegischain/actions/runs/52430233386).
+Full workflow evidence: [GitHub Actions run 52430775908](https://github.com/MOKOOLI/aegischain/actions/runs/52430775908).
 
 ## Known limitations and release blockers
 
