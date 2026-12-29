@@ -10,7 +10,7 @@ The `Native OS and Foundry provenance inventory` job in `.github/workflows/secur
 - Foundry configuration, remappings, dependency tree, and recursive Git submodule revisions.
 - Trivy version, OS-only rootfs report, summary counts by severity, report digest, and SHA-256 checksums for every retained file.
 
-The dpkg snapshot is a host package inventory, **not** a CycloneDX SBOM. A pinned Trivy rootfs scan now records OS-package vulnerability results for the Ubuntu CI runner in the same checksummed artifact. The scan is informational: findings require triage and do not automatically fail the workflow. It covers the CI runner image only, not a user's deployment OS, and it does not scan Solidity/Foundry dependencies or prove those ecosystems clean. The Python CycloneDX SBOM and PyPI advisory gate remain separate.
+The dpkg snapshot is a host package inventory, **not** a CycloneDX SBOM. A pinned Trivy rootfs scan now records OS-package vulnerability results for the ephemeral Ubuntu CI runner in the same checksummed artifact. The scan is informational: findings require triage and do not automatically fail the workflow. It covers the GitHub-hosted CI image only, not AegisChain's runtime or a user's deployment OS. GitHub manages the hosted runner image; these results are an observation of that runner snapshot, not a claim that the application itself contains those CVEs. The scan does not cover Solidity/Foundry dependencies or prove those ecosystems clean. The Python CycloneDX SBOM and PyPI advisory gate remain separate.
 
 ## Positive Bubblewrap proof
 

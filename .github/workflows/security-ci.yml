@@ -341,6 +341,27 @@ jobs:
               str(item.get("Severity") or "UNKNOWN").upper()
               for item in vulnerabilities
           )
+          unique_ids = {
+              str(item.get("VulnerabilityID"))
+              for item in vulnerabilities
+              if item.get("VulnerabilityID")
+          }
+          affected_packages = {
+              str(item.get("PkgName"))
+              for item in vulnerabilities
+              if item.get("PkgName")
+          }
+          critical_high_ids = {
+              str(item.get("VulnerabilityID"))
+              for item in vulnerabilities
+              if item.get("VulnerabilityID")
+              and str(item.get("Severity") or "").upper() in {"CRITICAL", "HIGH"}
+          }
+          package_counts = Counter(
+              str(item.get("PkgName"))
+              for item in vulnerabilities
+              if item.get("PkgName")
+          )
           summary = {
               "scanner": "Trivy",
               "scanner_version": subprocess.check_output(
@@ -353,6 +374,16 @@ jobs:
               "captured_at_utc": datetime.now(timezone.utc).isoformat(),
               "package_records": packages,
               "vulnerability_records": len(vulnerabilities),
+              "unique_vulnerability_ids": len(unique_ids),
+              "affected_package_names": len(affected_packages),
+              "unique_critical_high_vulnerability_ids": len(critical_high_ids),
+              "fixed_version_available_records": sum(
+                  1 for item in vulnerabilities if item.get("FixedVersion")
+              ),
+              "top_affected_packages_by_raw_findings": [
+                  {"package": name, "findings": count}
+                  for name, count in package_counts.most_common(20)
+              ],
               "severity_counts": dict(sorted(severity_counts.items())),
               "report_sha256": hashlib.sha256(raw).hexdigest(),
               "policy": "informational inventory; findings require triage; this is not a clean bill of health for target OSes or Solidity dependencies",

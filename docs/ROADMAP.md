@@ -87,7 +87,7 @@ No live cloud scanning, unauthorized DAST, or credential collection is enabled.
 - [x] PyPI advisory scan with timestamped metadata and checksummed reports.
 - [x] Native Ubuntu package/Foundry provenance snapshot; explicitly not represented as an SBOM or vulnerability scan.
 - [x] Release-artifact validation workflow now runs on pull requests, main-branch pushes, manual dispatch, and version tags.
-- [x] Capture an informational Trivy OS-package vulnerability report for the Ubuntu CI runner rootfs with pinned scanner/action and checksummed evidence.\n- [ ] Complete Solidity/Foundry/solc advisory coverage and define/scan supported deployment OS targets; triage all runner findings.
+- [x] Capture an informational Trivy OS-package vulnerability report for the ephemeral Ubuntu CI runner rootfs with pinned scanner/action and checksummed evidence.\n- [ ] Triage the runner-image report and define supported deployment OS targets for separate scanning.\n- [ ] Complete Solidity/Foundry/solc advisory coverage.
 - [ ] Demonstrate positive Bubblewrap execution on a dedicated supported Linux runner; hosted fail-closed tests are not positive isolation proof.
 - [ ] Stabilize the versioned Python sidecar protocol.
 - [ ] Implement the Tauri v2 + React/TypeScript desktop shell, local SQLite metadata, installers, and clean-machine tests.

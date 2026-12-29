@@ -55,7 +55,7 @@ Hosted CI may only exercise the expected fail-closed path when runner namespace 
 
 ## Current known release blockers
 - A positive Bubblewrap execution on a supported host has not yet been independently demonstrated; the manual workflow requires an operator-managed runner labelled `aegischain-bwrap`.
-- Native OS provenance and an informational Trivy scan of the Ubuntu CI runner rootfs are captured. Findings still require triage; this is not coverage of supported deployment OS targets or Solidity/Foundry dependencies.
+- Native OS provenance and an informational Trivy scan of the ephemeral Ubuntu CI runner rootfs are captured. Findings still require triage and are not application vulnerabilities by default; this is not coverage of supported deployment OS targets or Solidity/Foundry dependencies.
 - Production identity / signature-verification services and production RAG infrastructure are not bundled.
 - AI and ML findings remain advisory; human review and independent reproduction are required.
 - No GitHub Release has been published as part of this integration work.
