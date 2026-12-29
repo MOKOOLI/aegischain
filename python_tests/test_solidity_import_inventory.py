@@ -93,10 +93,24 @@ class SolidityImportInventoryTests(unittest.TestCase):
         outside.write_text("contract Outside {}", encoding="utf-8")
         try:
             (self.root / "contracts" / "Escape.sol").symlink_to(outside)
+            self.write_contract("contracts/Local.sol", "contract Local {}")
             result = self.build()
-            self.assertEqual(result["summary"]["solidity_files"], 0)
+            self.assertEqual(result["summary"]["solidity_files"], 1)
         finally:
             outside.unlink(missing_ok=True)
+
+    def test_does_not_resolve_import_through_symlinked_parent(self):
+        outside = self.root.parent / (self.root.name + "-outside-dir")
+        outside.mkdir()
+        (outside / "Hidden.sol").write_text("contract Hidden {}", encoding="utf-8")
+        try:
+            (self.root / "contracts" / "linked").symlink_to(outside, target_is_directory=True)
+            self.write_contract("contracts/Main.sol", 'import "./linked/Hidden.sol";')
+            result = self.build()
+            self.assertEqual(result["summary"]["unresolved_local_imports"], 1)
+        finally:
+            (outside / "Hidden.sol").unlink(missing_ok=True)
+            outside.rmdir()
 
     def test_rejects_source_root_symlink(self):
         outside = self.root.parent / (self.root.name + "-outside")
