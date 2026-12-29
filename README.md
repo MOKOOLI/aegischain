@@ -41,13 +41,9 @@ The initial chain-intelligence core accepts normalized block/event batches throu
 
 A deterministic, no-paid-API adversarial corpus now covers tool allowlisting, action-bound destructive approvals, approval replay resistance, and RAG tenant/source/freshness/citation gates. Scenario status distinguishes executable tests from planned coverage. No model is trusted to authorize its own tools, and no production identity provider, cryptographic approval service, or sandbox is bundled. See [AI and Agent Security](docs/AI_AGENT_SECURITY.md) and [the scenario corpus](examples/ai-agent-security-corpus.json).
 
-## AI and agent security corpus
-
-A deterministic, no-paid-API adversarial corpus now covers tool allowlisting, action-bound destructive approvals, approval replay resistance, and RAG tenant/source/freshness/citation gates. Scenario status distinguishes executable tests from planned coverage. No model is trusted to authorize its own tools, and no production identity provider, cryptographic approval service, or sandbox is bundled. See [AI and Agent Security](docs/AI_AGENT_SECURITY.md) and [the scenario corpus](examples/ai-agent-security-corpus.json).
-
 ## Initial smart-contract lab
 
-The first milestone will include:
+The repository currently includes:
 - A deliberately vulnerable vault fixture for local testing only.
 - A corrected vault using checks-effects-interactions.
 - A Foundry regression test demonstrating the reentrancy failure and secure behavior.
@@ -58,12 +54,13 @@ The first milestone will include:
 ## Repository layout
 
 ```text
-contracts/
-  vulnerable/
-  secure/
-test/
-docs/
-.github/workflows/
+contracts/          # vulnerable and corrected local Solidity fixtures
+src/aegischain/     # Python finding, policy, evidence, adapter and CLI modules
+python_tests/       # Python unit, policy and integration tests
+test/               # Foundry Solidity tests
+docs/               # architecture, threat model, operator and release guides
+examples/           # synthetic local-only assessment manifests and data
+.github/workflows/  # pinned, least-privilege CI workflows
 ```
 
 A Python finding model, Slither JSON normalizer, SARIF exporter, and fail-closed agent tool-policy primitive are included. Imported analyzer findings remain **unverified** until independently reproduced. Additional analyzers and services will be introduced only when their interfaces, threat models, and tests are ready.
