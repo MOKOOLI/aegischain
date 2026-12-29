@@ -1,76 +1,99 @@
-# Roadmap
+# AegisChain Roadmap
 
-Status labels describe implementation state, not ambition.
+Status is evidence-based. A checkbox is complete only when the implementation, tests, and documented limitations exist on the default branch.
 
-## Milestone 0 — Repository foundation
-- [x] Define product scope and safety principles.
-- [x] Establish architecture and threat model.
-- [x] Verify first CI run on the foundation and API-security branches.
+## 1. Core security engineering foundation
+- [x] Evidence-first finding model, stable fingerprints, deduplication, and severity/confidence separation.
+- [x] Unified local assessment manifest and report generation.
+- [x] JSON, Markdown, and SARIF 2.1.0 reporting.
+- [x] Source/tool provenance, artifact hashing, and linked evidence-manifest verification.
+- [x] Detached Ed25519 evidence signatures and trusted-key registry checks.
+- [x] Strict local file handling, bounded inputs, and fail-closed validation.
 
-## Milestone 1 — Smart-contract security lab
-- [x] Vulnerable and corrected vault fixtures.
-- [x] Reentrancy test scenario.
-- [x] Execute Foundry tests in CI and review actual output.
-- [x] Add Slither integration with normalized JSON output and retained CI evidence.
-- [ ] Add fuzz and invariant tests for vault accounting.
+## 2. Smart-contract and EVM security lab
+- [x] Vulnerable and corrected vault fixtures with reentrancy regression coverage.
+- [x] Oracle/stale-price fixtures and validation checks.
+- [x] Access-control, proxy initialization/storage-layout, and signature-replay fixtures.
+- [x] Foundry regression and fuzz coverage; current main validation reports 19 passing tests.
+- [x] Slither analysis, normalized findings, retained evidence, and first-pass source triage.
+- [ ] Expand invariant testing and add independent review of all high-impact analyzer candidates.
+- [ ] Add more protocol-specific local fixtures with secure counterparts and regression properties.
 
-## Milestone 2 — Evidence and finding engine
-- [x] Versioned finding schema.
-- [x] Stable fingerprints and deduplication.
-- [ ] Add explicit severity rationale metadata, while keeping severity and confidence as separate fields.
-- [ ] Commit and tool provenance.
-- [x] SARIF 2.1.0 export primitive.
+All vulnerable fixtures are local educational material. They must never be deployed to public networks or used against third-party systems.
 
-## Milestone 3 — Blockchain intelligence
-- [ ] Read-only event ingestion for explicitly selected test networks.
-- [ ] Privileged-role and ownership-change signals.
-- [ ] Oracle, bridge, replay, and validator-risk research fixtures.
-- [ ] No signing or transaction submission.
+## 3. Blockchain intelligence
+- [x] Local read-only normalized block/event ingestion interface.
+- [x] Explicit chain and contract allowlists, bounded ranges, and event provenance.
+- [x] Duplicate protection, known-parent reorg rollback, finality depth, and stale/future observation handling.
+- [x] Deterministic ownership/role, proxy, and pause-change signals.
+- [ ] Production read-only RPC/provider adapter and endpoint trust model.
+- [ ] Persistent event storage, restart recovery, and real-provider reorg/finality validation.
+- [ ] Operational alert delivery and monitoring.
 
-## Milestone 4 — AI security
-- [x] Initial deterministic tool authorization and approval-policy tests.
-- [ ] Adversarial prompt-injection corpus and retrieval-boundary tests.
-- [ ] RAG retrieval and data-isolation tests.
-- [ ] Agent authorization and action-policy tests.
-- [ ] Evidence-grounded explanations; human verification remains mandatory.
+The current chain-intelligence core uses injected/local synthetic data. It does not establish live provider authenticity or network consensus.
 
-## Milestone 5 — AppSec and cloud
-- [x] Initial local OpenAPI/Swagger JSON and API configuration analysis.\n- [ ] Dependency and package advisory analysis.
-- [ ] Expand container and Kubernetes posture checks beyond the initial baseline.
-- [ ] CI/CD and software supply-chain checks.
-- [ ] Optional local-first API and console.
+## 4. AI, LLM, and agent security
+- [x] Deterministic tool allowlisting and fail-closed argument validation.
+- [x] Canonical action digest binding for destructive-action approval receipts.
+- [x] Expiry, replay, and verifier-failure checks through an injected verifier interface.
+- [x] Local RAG metadata gate for tenant isolation, source trust flags, freshness, content digest format, and citations.
+- [x] Ten executable scenarios in the deterministic, no-paid-model-API corpus.
+- [ ] Implement the five planned scenarios: memory poisoning, inter-agent spoofing, unsafe output handling, tool/skill supply-chain compromise, and resource exhaustion.
+- [ ] Add production identity, cryptographic approval verification, atomic nonce storage, authenticated tenant context, and action-digest revalidation at execution.
+- [ ] Add a production retrieval store and independently verify source signatures/content digests.
 
-## Milestone 6 — Cryptographic agility
-- [ ] Cryptographic dependency inventory.
-- [ ] NIST PQC algorithm and protocol migration checklist.
-- [ ] Interoperability and performance test harnesses.
-- [ ] No custom cryptographic primitive implementation.
+The local tests use a fake approval verifier. No production identity provider, signed approval service, RAG platform, or inter-agent authentication framework is bundled.
 
-## Milestone 7 — Data science and machine learning
+## 5. Application and cloud security
+- [x] Initial local OpenAPI/Swagger JSON configuration analysis.
+- [x] Repository hygiene checks, immutable workflow action references, and secret-like file rejection.
+- [x] Python SBOM and PyPI advisory gate.
+- [x] Native Ubuntu/Foundry provenance inventory with checksummed evidence.
+- [ ] Complete Solidity/Foundry dependency advisory coverage and native OS vulnerability scanning.
+- [ ] Expand API checks beyond static specification/configuration review.
+- [ ] Add container, Kubernetes, cloud posture, and infrastructure-as-code analyzers.
+- [ ] Add authorized-target DAST only behind explicit scope and operator approval.
+
+No live cloud scanning, unauthorized DAST, or credential collection is enabled.
+
+## 6. Cryptographic agility
+- [x] Initial source-level lexical cryptographic inventory.
+- [ ] Build machine-readable algorithm/protocol/library findings with evidence references.
+- [ ] Map migration readiness to NIST PQC standards and identify compatibility blockers.
+- [ ] Add interoperability and performance harnesses using established cryptographic libraries.
+- [ ] Do not implement custom cryptographic primitives.
+
+## 7. Data science and machine learning
 - [x] Bounded local CSV profiling and data-quality signals.
 - [x] Robust MAD anomaly baseline and optional pinned Isolation Forest.
 - [x] Population Stability Index drift signal.
-- [x] Keep raw values out of findings and mark model outputs unverified.
-- [ ] Add temporal validation, graph features, and model evaluation metrics.
+- [x] Local classifier evaluation and paired-score robustness analysis.
+- [x] Keep raw dataset values out of findings and mark model outputs unverified.
 - [ ] Add adversarial ML fixtures for poisoning, evasion, and leakage.
-- [ ] Add explainability and calibration evaluation for supervised models.
+- [ ] Add explainability, calibration, and temporal-validation metrics.
 
-## Milestone 7 — Graph intelligence
+## 8. Graph intelligence
 - [x] Bounded local directed edge-list ingestion.
-- [x] PageRank and weakly connected components.
-- [x] Robust degree outlier and optional Isolation Forest signals.\n- [x] UTC hourly temporal burst baseline for timestamped edge lists.
-- [x] Pseudonymized node identifiers in findings.
-- [ ] Temporal graphs, community detection, and graph neural network research.
-- [ ] Cross-domain joins for chain, dependency, service, and agent graphs.
+- [x] PageRank, weakly connected components, and robust degree-outlier signals.
+- [x] UTC hourly temporal-burst analysis and pseudonymized node identifiers.
+- [ ] Add community detection and carefully scoped temporal graph analysis.
+- [ ] Evaluate graph neural-network research only with reproducible local fixtures.
+- [ ] Add cross-domain joins across chain, dependency, service, and agent graphs.
 
-## Milestone 8 — Graph intelligence
-- [x] Bounded local directed edge-list ingestion.
-- [x] PageRank and weakly connected components.
-- [x] Robust degree outlier and optional Isolation Forest signals.\n- [x] UTC hourly temporal burst baseline for timestamped edge lists.
-- [x] Pseudonymized node identifiers in findings.
-- [ ] Temporal graphs, community detection, and graph neural network research.
-- [ ] Cross-domain joins for chain, dependency, service, and agent graphs.
+## 9. Packaging, desktop product, and publication
+- [x] Python CLI wheel and source distribution build.
+- [x] Distribution metadata validation and clean-environment CLI smoke tests.
+- [x] CycloneDX 1.7 Python runtime and CI-environment inventories.
+- [x] PyPI advisory scan with timestamped metadata and checksummed reports.
+- [x] Native Ubuntu package/Foundry provenance snapshot; explicitly not represented as an SBOM or vulnerability scan.
+- [x] Release-artifact validation workflow now runs on pull requests, main-branch pushes, manual dispatch, and version tags.
+- [ ] Complete Solidity/Foundry and native OS advisory scanning.
+- [ ] Demonstrate positive Bubblewrap execution on a dedicated supported Linux runner; hosted fail-closed tests are not positive isolation proof.
+- [ ] Stabilize the versioned Python sidecar protocol.
+- [ ] Implement the Tauri v2 + React/TypeScript desktop shell, local SQLite metadata, installers, and clean-machine tests.
+- [ ] Verify installer signing, backup/restore, update/uninstall, and platform-specific isolation behavior.
+- [ ] Publish a reviewed GitHub release/tag only after all applicable release gates pass.
 
-## Release gate
+## Current release posture
 
-A milestone is complete only when code exists, tests run, evidence is retained, limitations are documented, and the security review is recorded.
+AegisChain has a validated Python CLI distribution and substantial local security-analysis foundations. It is **not** yet a published GitHub release or a finished desktop application. Positive Bubblewrap execution and Solidity/native OS advisory coverage remain release blockers. ML, graph, chain, and AI findings remain advisory until independently reproduced and reviewed.
