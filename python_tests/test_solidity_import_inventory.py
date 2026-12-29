@@ -19,9 +19,6 @@ class SolidityImportInventoryTests(unittest.TestCase):
             '[profile.default]\nsrc = "contracts"\ntest = "test"\nlibs = ["lib"]\n',
             encoding="utf-8",
         )
-        (self.root / "lib/pkg/src/Token.sol").write_text(
-            "pragma solidity ^0.8.0; contract Token {}\n", encoding="utf-8"
-        )
 
     def tearDown(self):
         self.temp.cleanup()
@@ -58,6 +55,7 @@ class SolidityImportInventoryTests(unittest.TestCase):
         self.assertEqual(len(result["files"][1]["sha256"]), 64)
 
     def test_resolves_foundry_remapping_and_longest_prefix(self):
+        self.write_contract("lib/pkg/src/Token.sol", "pragma solidity ^0.8.0; contract Token {}\n")
         self.write_contract("contracts/Main.sol", 'import {Token} from "pkg/src/Token.sol";')
         result = self.build("pkg/=lib/pkg/\npkg/src/=lib/pkg/src/\n")
         item = result["files"][0]["imports"][0]
