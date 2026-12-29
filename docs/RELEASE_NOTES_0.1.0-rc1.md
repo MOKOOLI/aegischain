@@ -31,7 +31,7 @@ Full workflow evidence: [GitHub Actions run 52430233386](https://github.com/MOKO
 
 - A successful Bubblewrap execution on a separately supported Linux host has not yet been independently demonstrated in the retained release evidence. CI integration passing does not establish a VM or kernel-integrity guarantee.
 - In-process adapters remain trusted code and are not isolated by the orchestrator.
-- Slither's 17 raw results require triage; this note does not classify them as exploitable or confirmed.
+- A source-level first-pass triage of all 17 raw results is recorded in [Slither triage](SLITHER_TRIAGE_2026-12-29.md). This is not a formal audit or independent exploitability verification.
 - No production identity provider, production approval service, production RAG provider, or hosted model integration is bundled.
 - Chain intelligence uses injected/local sources; provider authenticity and network consensus are not independently established.
 - ML, graph, and AI outputs are advisory signals. Human review and independent reproduction remain mandatory.
