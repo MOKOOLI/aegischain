@@ -45,3 +45,34 @@ def test_inventory_rejects_symlink(tmp_path):
         assert "symlink" in str(exc)
     else:
         raise AssertionError("symlink must be rejected")
+
+
+def test_inventory_detects_protocol_library_and_public_key_context(tmp_path):
+    source = tmp_path / "transport.py"
+    source.write_text("protocol = TLS1.3; provider = OpenSSL; exchange = X25519\\n", encoding="utf-8")
+    findings = inventory_file(source)
+    records = {(item.rule_id, item.locations[0].element_name, item.locations[0].element_type) for item in findings}
+    assert ("CRYPTO-PQC-002", "TLS", "cryptographic_protocol") in records
+    assert ("CRYPTO-PQC-003", "OpenSSL", "cryptographic_library") in records
+    assert ("CRYPTO-PQC-001", "X25519", "cryptographic_usage") in records
+    assert all(item.verification == "unverified" and item.confidence == "low" for item in findings)
+
+
+def test_inventory_tracks_symmetric_and_hash_primitives_separately(tmp_path):
+    source = tmp_path / "symmetric.py"
+    source.write_text("cipher = AES-256\\nhash_name = SHA-256\\n", encoding="utf-8")
+    findings = inventory_file(source)
+    assert {item.rule_id for item in findings} == {"CRYPTO-PQC-004"}
+    assert all("not classified here as directly quantum-vulnerable" in item.description for item in findings)
+
+
+def test_inventory_rejects_oversized_source_file(tmp_path):
+    from aegischain.crypto_inventory import MAX_FILE_BYTES
+    source = tmp_path / "large.py"
+    source.write_text("x" * (MAX_FILE_BYTES + 1), encoding="utf-8")
+    try:
+        inventory_file(source)
+    except ValueError as exc:
+        assert "size limit" in str(exc)
+    else:
+        raise AssertionError("oversized source must be rejected")
