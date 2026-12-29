@@ -296,6 +296,77 @@ jobs:
           )
           print(f"Recorded {len(rows)} installed dpkg package records.")
           PY
+      - name: Scan Ubuntu CI runner root filesystem with pinned Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0, signed immutable release
+        with:
+          version: v0.77.0
+          scan-type: rootfs
+          scan-ref: /
+          scanners: vuln
+          vuln-type: os
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          ignore-unfixed: "false"
+          list-all-pkgs: "true"
+          format: json
+          output: native-provenance/trivy-rootfs-report.json
+          exit-code: "0"
+          hide-progress: "true"
+          skip-dirs: /proc,/sys,/dev,/run,/tmp,/var/lib/docker,/var/lib/containerd,/var/cache/apt/archives
+          timeout: 10m0s
+      - name: Summarize and validate native rootfs vulnerability report
+        shell: bash
+        run: |
+          set -euo pipefail
+          trivy --version > native-provenance/trivy-version.txt
+          python - <<'PY'
+          import hashlib
+          import json
+          import subprocess
+          from collections import Counter
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          report_path = Path("native-provenance/trivy-rootfs-report.json")
+          raw = report_path.read_bytes()
+          report = json.loads(raw)
+          results = report.get("Results")
+          if not isinstance(results, list):
+              raise SystemExit("Trivy report is missing its Results array.")
+          vulnerabilities = []
+          packages = 0
+          for result in results:
+              packages += len(result.get("Packages") or [])
+              vulnerabilities.extend(result.get("Vulnerabilities") or [])
+          severity_counts = Counter(
+              str(item.get("Severity") or "UNKNOWN").upper()
+              for item in vulnerabilities
+          )
+          summary = {
+              "scanner": "Trivy",
+              "scanner_version": subprocess.check_output(
+                  ["trivy", "--version"], text=True
+              ).splitlines()[0],
+              "scan_scope": "Ubuntu GitHub Actions runner root filesystem; OS packages only",
+              "source_commit": subprocess.check_output(
+                  ["git", "rev-parse", "HEAD"], text=True
+              ).strip(),
+              "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+              "package_records": packages,
+              "vulnerability_records": len(vulnerabilities),
+              "severity_counts": dict(sorted(severity_counts.items())),
+              "report_sha256": hashlib.sha256(raw).hexdigest(),
+              "policy": "informational inventory; findings require triage; this is not a clean bill of health for target OSes or Solidity dependencies",
+          }
+          Path("native-provenance/trivy-summary.json").write_text(
+              json.dumps(summary, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          print(json.dumps(summary, indent=2, sort_keys=True))
+          PY
+      - name: Check native evidence checksums
+        shell: bash
+        run: |
+          set -euo pipefail
           (cd native-provenance && sha256sum * > SHA256SUMS.txt)
           (cd native-provenance && sha256sum -c SHA256SUMS.txt)
       - name: Upload native provenance snapshot
