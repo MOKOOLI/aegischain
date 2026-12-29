@@ -133,6 +133,36 @@ class VendoredInventoryTests(unittest.TestCase):
             inventory = inventory_roots(workspace, ["lib"])
         self.assertEqual(inventory["unsupported_lockfiles"][0]["format"], "pnpm-lock.yaml")
 
+    def test_declaration_only_manifest_is_not_misreported_as_exact(self):
+        with TemporaryDirectory() as workspace:
+            lib = Path(workspace, "lib")
+            lib.mkdir()
+            (lib / "package.json").write_text(json.dumps({
+                "name": "fixture", "dependencies": {"left-pad": "^1.3.0"}
+            }), encoding="utf-8")
+            inventory = inventory_roots(workspace, ["lib"])
+        self.assertEqual(inventory["packages"], [])
+        self.assertEqual(inventory["declaration_manifests"][0]["format"], "package.json")
+
+    def test_rejects_symlinked_file(self):
+        with TemporaryDirectory() as workspace, TemporaryDirectory() as outside:
+            lib = Path(workspace, "lib")
+            lib.mkdir()
+            source = Path(outside, "outside.txt")
+            source.write_text("outside", encoding="utf-8")
+            (lib / "linked.txt").symlink_to(source)
+            with self.assertRaises(InventoryError):
+                inventory_roots(workspace, ["lib"])
+
+    def test_total_byte_limit_fails_closed(self):
+        with TemporaryDirectory() as workspace:
+            lib = Path(workspace, "lib")
+            lib.mkdir()
+            (lib / "large.txt").write_text("12345", encoding="utf-8")
+            with patch("scripts.generate_vendored_inventory.MAX_TOTAL_BYTES", 4):
+                with self.assertRaises(InventoryError):
+                    inventory_roots(workspace, ["lib"])
+
     def test_file_count_limit_fails_closed(self):
         with TemporaryDirectory() as workspace:
             lib = Path(workspace, "lib")
