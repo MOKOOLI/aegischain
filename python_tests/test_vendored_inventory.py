@@ -19,6 +19,38 @@ class VendoredInventoryTests(unittest.TestCase):
         self.assertEqual(inventory["file_count"], 0)
         self.assertEqual(inventory["packages"], [])
 
+    def test_workspace_foundry_lock_is_scanned_even_when_lib_is_missing(self):
+        with TemporaryDirectory() as workspace:
+            Path(workspace, "foundry.lock").write_text(json.dumps({
+                "lib": [{"name": "forge-std", "version": "1.9.6", "rev": "b12c3d"}],
+            }), encoding="utf-8")
+            inventory = inventory_roots(workspace, ["lib"])
+        self.assertEqual(inventory["roots"][0]["status"], "missing")
+        self.assertEqual(inventory["packages"][0]["name"], "forge-std")
+
+    def test_same_exact_package_across_lockfiles_is_deduplicated(self):
+        with TemporaryDirectory() as workspace:
+            Path(workspace, "package-lock.json").write_text(json.dumps({
+                "packages": {"node_modules/left-pad": {"name": "left-pad", "version": "1.3.0"}}
+            }), encoding="utf-8")
+            lib = Path(workspace, "lib")
+            lib.mkdir()
+            (lib / "package-lock.json").write_text(json.dumps({
+                "packages": {"node_modules/left-pad": {"name": "left-pad", "version": "1.3.0"}}
+            }), encoding="utf-8")
+            inventory = inventory_roots(workspace, ["lib"])
+        self.assertEqual(len(inventory["packages"]), 1)
+        self.assertEqual(len(inventory["packages"][0]["manifest_paths"]), 2)
+        self.assertEqual(len(inventory["packages"][0]["manifest_hashes"]), 2)
+
+    def test_rejects_symlinked_workspace_lockfile(self):
+        with TemporaryDirectory() as workspace, TemporaryDirectory() as outside:
+            source = Path(outside, "foundry.lock")
+            source.write_text('{"lib": []}', encoding="utf-8")
+            Path(workspace, "foundry.lock").symlink_to(source)
+            with self.assertRaises(InventoryError):
+                inventory_roots(workspace, ["lib"])
+
     def test_present_empty_root_is_explicit(self):
         with TemporaryDirectory() as workspace:
             Path(workspace, "lib").mkdir()
