@@ -4,9 +4,9 @@
 
 - Repository: `MOKOOLI/aegischain`
 - Branch: `main`
-- Commit: `ba0cdafc5c9e813ef30d5fc6ddb958e8cb31303b`
+- Commit: `a4cbe464a46f5c1f8b8dac4e723681d38fb8ef85`
 - Workflow: `security-ci`
-- Run: [52430233386](https://github.com/MOKOOLI/aegischain/actions/runs/52430233386)
+- Run: [52430775908](https://github.com/MOKOOLI/aegischain/actions/runs/52430233386)
 - Overall conclusion: **success**
 - Required jobs: **5/5 successful**
 
@@ -20,12 +20,17 @@
 | Repository hygiene | Success | whitespace, immutable Actions references, secret-like file checks passed |
 | Slither static analysis | Success | 14 contracts, 102 detectors, 17 raw results |
 
+## Sandbox interpretation
+
+The five sandbox integration tests passed, but the hosted runner denied namespace creation for all four specialist execution checks. They exercised the fail-closed path; they do **not** demonstrate a successful Bubblewrap execution. A separate supported Linux host run remains a release blocker.
+
 ## Slither interpretation
 
 The Slither step runs with `--fail-none`; workflow success means analysis and evidence normalization completed, not that no findings exist. A source-level first-pass disposition of all 17 results is recorded in [Slither triage](SLITHER_TRIAGE_2026-12-29.md). These are not automatically confirmed vulnerabilities; dispositions must be revisited when source changes and independently reproduced for any external target.
 
 - Artifact: `slither-evidence`
-- Artifact ID: `18105683031`
+- Artifact ID: `18107450382`
+- Artifact SHA-256: `2bf770d6e4a3df824f23efdb4aba8274a2eb4ad9a36f4483b1dbf70c97346a51`
 - Report command: `slither . --fail-none --json slither-report.json`
 - Normalization command: `python -m aegischain.slither_json slither-report.json > aegischain-findings.json`
 
