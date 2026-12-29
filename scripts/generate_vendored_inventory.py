@@ -262,7 +262,7 @@ def inventory_roots(workspace_root: str | Path, roots: list[str]) -> dict:
         "declaration_manifests": sorted(declarations, key=lambda item: item["path"]),
         "file_count": total_files,
         "total_bytes": total_bytes,
-        "composition": "incomplete" if unsupported else "incomplete",
+        "composition": "incomplete",
     }
 
 
