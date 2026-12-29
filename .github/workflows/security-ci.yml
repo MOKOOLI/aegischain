@@ -301,7 +301,12 @@ jobs:
             --source-commit "$(git rev-parse HEAD)" \
             --remappings native-provenance/foundry-remappings.txt \
             --output native-provenance/solidity-import-inventory.json
-          python -m unittest -v python_tests.test_foundry_inventory python_tests.test_solidity_import_inventory
+          python scripts/generate_vendored_inventory.py \
+            --source-commit "$(git rev-parse HEAD)" \
+            --workspace-root . \
+            --root lib \
+            --output native-provenance/vendored-dependencies.cdx.json
+          python -m unittest -v python_tests.test_foundry_inventory python_tests.test_solidity_import_inventory python_tests.test_vendored_inventory
           python - <<'PY'
           import json
           from pathlib import Path
