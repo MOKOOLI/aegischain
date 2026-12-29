@@ -61,9 +61,9 @@ No live cloud scanning, unauthorized DAST, or credential collection is enabled.
 ## 6. Cryptographic agility
 - [x] Initial source-level lexical cryptographic inventory.
 - [x] Emit separate machine-readable, evidence-linked signals for public-key algorithms/key agreement, protocols, libraries/providers, and symmetric/hash/KDF primitives.
-- [ ] Map migration readiness to NIST PQC standards and identify compatibility blockers.
+- [x] Map migration readiness to NIST PQC standards and identify compatibility blockers with the evidence-gated workbook and seven-step human-review playbook.
 - [ ] Add interoperability and performance harnesses using established cryptographic libraries.
-- [ ] Do not implement custom cryptographic primitives.
+- [x] Project rule: do not implement custom cryptographic primitives; use established libraries and standards.
 
 ## 7. Data science and machine learning
 - [x] Bounded local CSV profiling and data-quality signals.

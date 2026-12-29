@@ -1,67 +1,62 @@
-# Validation Evidence — 2026-12-29
+# Validation Evidence — 2026-12-29 (exact main snapshot)
 
 ## Source under test
 
 - Repository: `MOKOOLI/aegischain`
 - Branch: `main`
-- Commit: `6abf609ac58e25aab4b7f4ebe8b68ed99b7e6ac3`
-- Workflow: `security-ci`
-- Run: [52436968122](https://github.com/MOKOOLI/aegischain/actions/runs/52436968122)
-- Overall conclusion: **success**
-- Required jobs: **7/7 successful**
+- Commit: `41f4a5cb8edabd09e9ce0d70998bb76a4e9e447c`
+- Security CI: [run 52454982898](https://github.com/MOKOOLI/aegischain/actions/runs/52454982898) — **7/7 jobs successful**.
+- Python distribution validation: [run 52454982837](https://github.com/MOKOOLI/aegischain/actions/runs/52454982837) — successful on the same exact commit.
+- This record supersedes earlier snapshots in this file; it does not imply a public release.
 
-## Job results
+## Exact-commit job results
 
-| Job | Result | Recorded evidence |
+| Job | Result | Evidence |
 |---|---|---|
-| Python finding and policy tests | Success | 364 passed |
-| Foundry tests | Success | 3 suites; 19 passed, 0 failed, 0 skipped |
-| Bubblewrap adapter integration | Success | 5 passed; hosted runner exercised fail-closed behavior |
+| Python finding and policy tests | Success | **429 passed** in 3.26 seconds |
+| Foundry tests | Success | **19 passed, 0 failed, 0 skipped** across 3 suites; `forge fmt --check` passed |
 | Repository hygiene | Success | whitespace, immutable Actions references, and secret-like-file checks passed |
-| Slither static analysis | Success | 14 contracts, 102 detectors, 17 raw results |
-| Python SBOM and dependency advisory gate | Success | CycloneDX 1.7; 12 runtime and 64 CI components; pip-audit checked 63 dependencies, 0 known findings |
-| Native OS and Foundry provenance inventory | Success | 1,213 installed dpkg package records; Foundry/Cast 1.11.0; solc 0.8.24; no Git submodules or Foundry remappings |
+| Slither static analysis | Success | 14 contracts, 102 detectors, 17 raw results; this is analysis completion, not a clean scan |
+| Python SBOM and dependency advisory gate | Success | CycloneDX runtime and CI SBOMs generated; pip-audit 2.10.1 reported **No known vulnerabilities found** (exit 0) |
+| Native OS and Foundry provenance inventory | Success | 1,212 dpkg package records; Foundry CycloneDX 1.6 generated and explicitly incomplete; Trivy runner-rootfs scan retained |
+| Bubblewrap adapter integration | Success | 5 tests passed; hosted runner denied namespace creation and the tests confirmed fail-closed behavior only |
+| Build and smoke-test Python distributions | Success | wheel and sdist built, metadata validated, clean-environment install and CLI smoke test passed |
 
-## Retained artifacts
+## Dependency remediation evidence
 
-All artifact ZIP digests below were checked against the GitHub artifact metadata; the internal SHA-256 manifests in the downloaded native and Python supply-chain archives were independently verified.
+The optional signatures extra resolved `cryptography 51.0.1` in the runtime environment. The current pip-audit run reported no known vulnerabilities for its audited Python environment. The checksummed supply-chain artifact includes both CycloneDX SBOMs, pip-audit JSON/metadata/exit code, and build provenance.
 
-| Artifact | ID | SHA-256 |
+## Retained exact-commit artifacts
+
+| Evidence | Artifact | Link |
 |---|---:|---|
-| native-provenance-evidence | 18109846818 | `5b6949757678990950b6403a1b651f9e82df3c7c46210a23d65b98d8deaaa5c2` |
-| supply-chain-evidence | 18108837910 | `918f76f0391dd03d1bbc04c84c4eb5451d74b5f7bf4d4927e040a79b80e372f7` |
-| slither-evidence | 18107864832 | `ab45c90cc8c7adfad28c89a3e5c81eea158b47cfc70f5ea9d214cf72d9b8602c` |
+| Native OS, Foundry, Solidity import inventory and Trivy report | `18116423034` | [Download artifact](https://github.com/MOKOOLI/aegischain/actions/runs/52454982898/artifacts/18116423034) |
+| Python SBOM and pip-audit evidence | `18116807119` | [Download artifact](https://github.com/MOKOOLI/aegischain/actions/runs/52454982898/artifacts/18116807119) |
+| Slither raw and normalized evidence | `18116548874` | [Download artifact](https://github.com/MOKOOLI/aegischain/actions/runs/52454982898/artifacts/18116548874) |
+| Python wheel, source distribution and build provenance | `18116692258` | [Download artifact](https://github.com/MOKOOLI/aegischain/actions/runs/52454982837/artifacts/18116692258) |
+
+The internal evidence manifests were generated and validated in CI. The native artifact contains 13 manifest-verified evidence files plus the checksum manifest; the supply-chain artifact contains 6 manifest-verified evidence files plus its checksum manifest; the distribution artifact contains the wheel, source distribution, provenance and checksum manifest.
+
+## Trivy interpretation
+
+The Trivy report scans the ephemeral Ubuntu GitHub Actions runner root filesystem for OS-package vulnerabilities. The recorded summary contains 37,519 vulnerability records, 4,735 unique vulnerability identifiers, 414 affected package names and 1,212 package records. This is a broad CI-image inventory, not a finding count for AegisChain, not a deployment-OS scan, and not a claim that the application contains those vulnerabilities. Results require target-specific triage before operational conclusions.
+
+## Solidity import inventory boundary
+
+The source-level inventory hashes Solidity files in configured Foundry roots and parses import references. In the current repository snapshot it reports 15 source files and 12 locally resolved import references, with no unresolved local imports. It is not a complete package SBOM, does not resolve vendored libraries or package versions, and does not query Solidity/Foundry advisory databases. The Foundry CycloneDX composition remains explicitly incomplete and the Solidity inventory records `advisory_status: not_scanned`.
 
 ## Sandbox interpretation
 
-The five sandbox integration tests passed. The hosted runner denied namespace creation in the specialist execution checks, so the tests validated expected fail-closed behavior. They do **not** demonstrate a successful Bubblewrap namespace execution. The manual positive-host workflow requires a dedicated runner labelled `aegischain-bwrap`; no such positive-host evidence is claimed yet.
+Hosted CI successfully exercised the fail-closed path because the runner denied user-namespace creation. It did **not** demonstrate successful Bubblewrap namespace isolation. Positive isolation evidence still requires the manual `sandbox-host-validation` workflow on a dedicated, disposable Linux runner labelled `aegischain-bwrap`, with the exact source SHA and checksummed evidence retained.
 
-## Slither interpretation
+## Release boundary
 
-The Slither step runs with `--fail-none`; workflow success means analysis and evidence normalization completed, not that no findings exist. The 17 raw results are not automatically confirmed vulnerabilities. A first-pass source-level disposition is recorded in [Slither triage](SLITHER_TRIAGE_2026-12-29.md); re-review is required when source changes, and any external-target candidate needs independent reproduction.
+This exact-main CI result validates Python tests, Foundry tests, static-analysis execution, evidence generation, the audited Python environment and Python distribution packaging. It does not establish production readiness, a complete Solidity/native dependency advisory assessment, positive sandbox isolation, supported deployment-OS security, a desktop installer, or a public release. No GitHub Release, version tag or PyPI publication is claimed.
 
-## Python dependency audit interpretation
+## Remaining release evidence
 
-The pip-audit 2.10.1 run queried the PyPI advisory service at 2026-12-29 02:57:21–02:57:23 UTC and returned exit code 0 for 63 dependencies. This is a point-in-time result for the audited Python environment, not a statement about Solidity, Foundry, Ubuntu packages, malicious packages, or unknown vulnerabilities.
-
-## Release-artifact validation
-
-PR #50's release-artifact workflow completed successfully on the PR merge ref. It built and smoke-tested the wheel and source distribution and verified the internal checksums. Its provenance identifies synthetic PR merge commit `51846ed63f40c3a465133732fe39546354b5cf5c` (`refs/pull/50/merge`), not the main commit above. The workflow is now configured to run on main pushes so a subsequent main commit receives its own exact-source package artifact.
-
-## Boundary of this evidence
-
-This evidence does not prove:
-- positive Bubblewrap isolation on a supported host;
-- VM isolation, kernel integrity, or resistance to kernel compromise;
-- vulnerability-free Solidity/Foundry or native OS dependencies;
-- production readiness of identity, approval, RAG, or model services;
-- correctness or exploitability of every analyzer result;
-- security of any external system or public blockchain.
-
-## Next evidence required
-
-1. Run the manual positive Bubblewrap workflow on a dedicated supported Linux host and retain the exact-commit evidence.
-2. Implement and review Solidity/Foundry and native OS advisory coverage; unavailable advisory sources must be reported as unavailable, never as clean.
-3. Build and verify Python distributions from the exact main release-candidate SHA.
-4. Complete the remaining release-readiness checklist and security review.
-5. Publish a GitHub Release/tag only after all applicable gates pass.
+1. Demonstrate positive Bubblewrap execution on a dedicated supported Linux runner.
+2. Resolve Solidity imports and vendored dependency identities/versions; add ecosystem-appropriate advisory coverage.
+3. Triage the CI runner Trivy report separately from supported deployment OS targets.
+4. Complete the Tauri desktop shell, installers, signing and clean-machine validation.
+5. Complete the release checklist and independent security review before creating a public release/tag.

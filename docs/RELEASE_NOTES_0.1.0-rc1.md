@@ -2,11 +2,11 @@
 
 **Status:** Release-candidate documentation only. No public GitHub Release, version tag, or PyPI publication is included. This is not a production-readiness declaration.
 
-**Exact validated main commit:** `00a0d2ebc482e6e83bc4b4095d19696f43572677`
+**Exact validated main commit:** `41f4a5cb8edabd09e9ce0d70998bb76a4e9e447c`
 
-- **Security CI:** [run 52442646251](https://github.com/MOKOOLI/aegischain/actions/runs/52442646251) — all 7 jobs passed on this exact main commit.
-- **Python distribution validation:** [run 52442646194](https://github.com/MOKOOLI/aegischain/actions/runs/52442646194) — wheel and source distribution built, metadata validated, clean-environment installation and CLI smoke tests passed.
-- **Python regression suite:** 385 passed.
+- **Security CI:** [run 52454982898](https://github.com/MOKOOLI/aegischain/actions/runs/52442646251) — all 7 jobs passed on this exact main commit.
+- **Python distribution validation:** [run 52454982837](https://github.com/MOKOOLI/aegischain/actions/runs/52442646194) — wheel and source distribution built, metadata validated, clean-environment installation and CLI smoke tests passed.
+- **Python regression suite:** 429 passed.
 - **Foundry:** 19 passed, 0 failed, 0 skipped.
 - **Bubblewrap integration:** 5 passed; hosted runner behavior remains fail-closed where user namespaces are denied. This is not positive isolation proof.
 
@@ -26,7 +26,7 @@
 
 ## Exact-main validation evidence
 
-- Python regression suite: **385 passed**.
+- Python regression suite: **429 passed**.
 - Foundry: **19 passed, 0 failed, 0 skipped** across 3 suites.
 - Bubblewrap integration: **5 passed**. The hosted runner denied user-namespace creation in the specialist execution checks; these tests establish fail-closed behavior, not successful sandbox isolation.
 - Repository hygiene: passed; external GitHub Actions references remain pinned to full commit SHAs.
@@ -35,7 +35,13 @@
 - Native OS/Foundry provenance inventory: passed; includes a scoped Foundry CycloneDX inventory and a Trivy scan of the ephemeral CI runner image.
 - Release artifact validation: passed for the exact main commit; the wheel and source distribution were installed and smoke-tested in a clean environment.
 
-## Exact-main evidence artifacts
+## Latest exact-main evidence artifacts
+
+- [Validated Python distributions](https://github.com/MOKOOLI/aegischain/actions/runs/52454982837/artifacts/18116692258)
+- [Python SBOM and dependency advisory evidence](https://github.com/MOKOOLI/aegischain/actions/runs/52454982898/artifacts/18116807119)
+- [Slither evidence](https://github.com/MOKOOLI/aegischain/actions/runs/52454982898/artifacts/18116548874)
+- [Native provenance, Foundry inventory, and Trivy evidence](https://github.com/MOKOOLI/aegischain/actions/runs/52454982898/artifacts/18116423034)
+
 
 - [Validated Python distributions](https://github.com/MOKOOLI/aegischain/actions/runs/52442646194/artifacts/18111552300)
 - [Python SBOM and dependency advisory evidence](https://github.com/MOKOOLI/aegischain/actions/runs/52442646251/artifacts/18112665170)

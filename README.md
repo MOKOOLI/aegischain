@@ -56,7 +56,7 @@ The repository currently includes:
 - [Local desktop architecture](docs/LOCAL_DESKTOP_ARCHITECTURE.md) — proposed Tauri shell and Python sidecar, local IPC, data boundaries, and installer exit criteria. This is a design, not an existing desktop installer.
 - [SBOM and dependency release gate](docs/SBOM_RELEASE_GATE.md) — Python CycloneDX inventories and PyPI advisory scanning are complemented by a checksummed Ubuntu/Foundry native provenance snapshot. The native snapshot is not an SBOM or vulnerability scan; Solidity/native advisory coverage remains open.
 - [Native provenance and positive sandbox validation](docs/NATIVE_SANDBOX_VALIDATION.md) — host inventory evidence and the dedicated-runner workflow required to prove successful Bubblewrap isolation.
-- [Dependency advisory triage](docs/DEPENDENCY_ADVISORY_TRIAGE_2026-12-29.md) — records the seven cryptography advisory records found by the first SBOM run and the proposed patched-version remediation.
+- [Dependency advisory triage](docs/DEPENDENCY_ADVISORY_TRIAGE_2026-12-29.md) — records the initial cryptography advisories and the exact-main remediation verification. [Latest validation evidence](docs/VALIDATION_EVIDENCE_2026-12-29.md) records the current CI snapshot and retained artifacts.
 
 ## Repository layout
 
