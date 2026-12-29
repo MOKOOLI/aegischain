@@ -49,7 +49,8 @@ The local tests use a fake approval verifier. No production identity provider, s
 - [x] Repository hygiene checks, immutable workflow action references, and secret-like file rejection.
 - [x] Python SBOM and PyPI advisory gate.
 - [x] Native Ubuntu/Foundry provenance inventory with checksummed evidence.
-- [x] Generate a scoped CycloneDX 1.6 inventory for Foundry Forge/Cast/solc and exact Git submodule revisions; mark its composition incomplete and test its parser.\n- [ ] Resolve all Solidity imports/vendored dependencies and add advisory coverage; scan supported deployment OS targets.
+- [x] Generate a scoped CycloneDX 1.6 inventory for Foundry Forge/Cast/solc and exact Git submodule revisions; mark its composition incomplete and test its parser.
+- [ ] Resolve all Solidity imports/vendored dependencies and add advisory coverage; scan supported deployment OS targets.
 - [ ] Expand API checks beyond static specification/configuration review.
 - [ ] Add container, Kubernetes, cloud posture, and infrastructure-as-code analyzers.
 - [ ] Add authorized-target DAST only behind explicit scope and operator approval.
@@ -85,7 +86,8 @@ No live cloud scanning, unauthorized DAST, or credential collection is enabled.
 - [x] Distribution metadata validation and clean-environment CLI smoke tests.
 - [x] CycloneDX 1.7 Python runtime and CI-environment inventories.
 - [x] PyPI advisory scan with timestamped metadata and checksummed reports.
-- [x] Native Ubuntu package/Foundry provenance snapshot with checksums.\n- [x] Scoped Foundry CycloneDX inventory for toolchain and Git submodules; explicitly incomplete, not an advisory scan.
+- [x] Native Ubuntu package/Foundry provenance snapshot with checksums.
+- [x] Scoped Foundry CycloneDX inventory for toolchain and Git submodules; explicitly incomplete, not an advisory scan.
 - [x] Release-artifact validation workflow now runs on pull requests, main-branch pushes, manual dispatch, and version tags.
 - [x] Capture an informational Trivy OS-package vulnerability report for the ephemeral Ubuntu CI runner rootfs with pinned scanner/action and checksummed evidence.
 - [ ] Triage the runner-image report and define supported deployment OS targets for separate scanning.
