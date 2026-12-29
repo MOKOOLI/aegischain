@@ -281,6 +281,24 @@ jobs:
           forge config --json > native-provenance/foundry-config.json
           forge remappings > native-provenance/foundry-remappings.txt
           forge tree > native-provenance/foundry-dependency-tree.txt
+          python scripts/generate_foundry_inventory.py \
+            --source-commit "$(git rev-parse HEAD)" \
+            --forge-version "$(forge --version | sed -n '1s/.*Version: //p')" \
+            --cast-version "$(cast --version | sed -n '1s/.*Version: //p')" \
+            --solc-version "$(forge config --json | python -c 'import json,sys; print(json.load(sys.stdin).get("solc", "not-reported"))')" \
+            --submodules native-provenance/git-submodules.txt \
+            --forge-tree native-provenance/foundry-dependency-tree.txt \
+            --output native-provenance/foundry-dependencies.cdx.json
+          python -m unittest -v python_tests.test_foundry_inventory
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          bom = json.loads(Path("native-provenance/foundry-dependencies.cdx.json").read_text(encoding="utf-8"))
+          assert bom.get("bomFormat") == "CycloneDX" and bom.get("specVersion") == "1.6"
+          assert bom.get("metadata", {}).get("component", {}).get("name") == "AegisChain"
+          assert bom.get("compositions", [{}])[0].get("aggregate") == "incomplete"
+          print("Foundry CycloneDX inventory validated; scope remains explicitly incomplete.")
+          PY
           python - <<'PY'
           import json
           from pathlib import Path
