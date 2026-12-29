@@ -45,8 +45,8 @@ This is CI evidence for the exact source commit above. It does not prove:
 
 ## Next evidence required
 
-1. Triage all Slither results and record disposition with reproducible rationale.
-2. Run the sandbox preflight and a positive Bubblewrap execution on a supported Linux host; retain logs and runtime versions.
-3. Generate and review a release SBOM and dependency-advisory report.
-4. Re-run the complete workflow on the final immutable release candidate commit.
+1. Run the sandbox preflight and a positive Bubblewrap execution on a supported Linux host; retain logs and runtime versions.
+2. Generate and review a release SBOM and dependency-advisory report.
+3. Re-run the complete workflow on the final immutable release candidate commit.
+4. Build or select the exact release artifact, calculate SHA-256 checksums, and verify it from a clean workspace.
 5. Publish checksums and release notes only after the release gate is satisfied.
