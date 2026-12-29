@@ -26,6 +26,8 @@ MAX_GRAPH_NODES = 10_000
 MAX_NODE_ID_CHARS = 256
 PAGERANK_ITERATIONS = 30
 PAGERANK_DAMPING = 0.85
+COMMUNITY_OVERLAP_THRESHOLD = 0.5
+COMMUNITY_MIN_MODULARITY = 0.25
 
 
 class GraphInputError(ValueError):
@@ -148,6 +150,71 @@ def _graph_features(
     }
     return features, components
 
+
+
+def _community_structure(
+    edges: list[tuple[str, str, int]],
+) -> tuple[int, float, int]:
+    """Find dense local communities using deterministic neighborhood overlap.
+
+    Edges are treated as undirected for this descriptive feature. Two endpoints
+    are joined when their open neighborhoods have Jaccard similarity >= the
+    fixed threshold. Modularity is computed for the resulting partition. This
+    is intentionally conservative and is not a general-purpose graph clusterer.
+    """
+    nodes = sorted({node for source, target, _ in edges for node in (source, target)})
+    adjacency: dict[str, set[str]] = {node: set() for node in nodes}
+    for source, target, _ in edges:
+        if source != target:
+            adjacency[source].add(target)
+            adjacency[target].add(source)
+
+    parent = {node: node for node in nodes}
+
+    def find(node: str) -> str:
+        while parent[node] != node:
+            parent[node] = parent[parent[node]]
+            node = parent[node]
+        return node
+
+    merged_edges = 0
+    undirected_edges = [
+        (source, target)
+        for source in nodes
+        for target in sorted(adjacency[source])
+        if source < target
+    ]
+    for source, target in undirected_edges:
+        common = len(adjacency[source] & adjacency[target])
+        union_size = len(adjacency[source]) + len(adjacency[target]) - 2 - common
+        if union_size <= 0 or common / union_size < COMMUNITY_OVERLAP_THRESHOLD:
+            continue
+        left, right = find(source), find(target)
+        if left != right:
+            parent[max(left, right)] = min(left, right)
+            merged_edges += 1
+
+    community_by_node = {node: find(node) for node in nodes}
+    communities = sorted(set(community_by_node.values()))
+    edge_count = len(undirected_edges)
+    if edge_count == 0:
+        return len(communities), 0.0, merged_edges
+
+    degree_totals = {community: 0 for community in communities}
+    internal_edges = {community: 0 for community in communities}
+    for node in nodes:
+        community = community_by_node[node]
+        degree_totals[community] += len(adjacency[node])
+        for neighbor in adjacency[node]:
+            if node < neighbor and community_by_node[neighbor] == community:
+                internal_edges[community] += 1
+
+    modularity = sum(
+        internal_edges[community] / edge_count
+        - (degree_totals[community] / (2 * edge_count)) ** 2
+        for community in communities
+    )
+    return len(communities), modularity, merged_edges
 
 def _robust_feature_scores(values: list[float]) -> list[float]:
     median = statistics.median(values)
@@ -319,6 +386,26 @@ def analyze_graph(
             severity="informational", confidence="high",
             evidence=f"{components} weakly connected components across {len(nodes)} nodes and {len(edges)} edges.",
             remediation="Confirm expected network boundaries and ingestion completeness before interpreting component separation as risk.",
+        ))
+
+    community_count, modularity, merged_edges = _community_structure(edges)
+    if community_count > components and modularity >= COMMUNITY_MIN_MODULARITY:
+        findings.append(_finding(
+            path=relative,
+            row=None,
+            node=None,
+            rule_id="GRAPH-COMMUNITY-STRUCTURE",
+            title="Dense graph communities detected",
+            description="Neighborhood-overlap clustering found multiple dense communities inside the supplied graph. This describes local topology only and does not establish malicious intent, ownership, or trust boundaries.",
+            severity="informational",
+            confidence="low",
+            evidence=(
+                f"communities={community_count}; weak_components={components}; "
+                f"modularity={modularity:.4f}; merged_edges={merged_edges}; "
+                f"method=deterministic_neighborhood_overlap; "
+                f"jaccard_threshold={COMMUNITY_OVERLAP_THRESHOLD:.2f}."
+            ),
+            remediation="Validate entity resolution and expected network structure; review community boundaries with domain context before using them in risk decisions.",
         ))
 
     return tuple(findings[:MAX_FINDINGS_PER_DATASET])

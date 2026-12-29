@@ -7,6 +7,7 @@ from aegischain.adapter import AdapterContext, AdapterStatus
 from aegischain.graph_intelligence import (
     GraphInputError,
     GraphIntelligenceAdapter,
+    _community_structure,
     _graph_features,
     _read_edge_list,
 )
@@ -232,3 +233,51 @@ def test_edge_list_reader_rejects_symlinked_file_when_workspace_is_supplied(tmp_
     link.symlink_to(outside)
     with pytest.raises(GraphInputError, match="cannot be read"):
         _read_edge_list(link, workspace_root=root)
+
+
+
+def test_neighborhood_overlap_detects_two_dense_communities_deterministically():
+    edges = []
+    for prefix in ("a", "b"):
+        nodes = [f"{prefix}{index}" for index in range(3)]
+        edges.extend((nodes[i], nodes[j], len(edges) + 2) for i in range(3) for j in range(i + 1, 3))
+    edges.append(("a2", "b0", len(edges) + 2))
+
+    first = _community_structure(edges)
+    second = _community_structure(edges)
+    assert first == second
+    communities, modularity, merged_edges = first
+    assert communities == 2
+    assert modularity >= 0.25
+    assert merged_edges == 4
+
+
+def test_community_finding_is_informational_and_contains_no_raw_node_ids(tmp_path):
+    rows = []
+    for prefix in ("private-alpha", "private-beta"):
+        nodes = [f"{prefix}-{index}" for index in range(3)]
+        rows.extend([[nodes[i], nodes[j]] for i in range(3) for j in range(i + 1, 3)])
+    rows.append(["private-alpha-2", "private-beta-0"])
+    path = write_edges(tmp_path / "communities.edges.csv", rows)
+    edges, duplicates, loops = _read_edge_list(path)
+    from aegischain.graph_intelligence import analyze_graph
+
+    findings = analyze_graph(path, tmp_path, edges, duplicates, loops)
+    community = next(item for item in findings if item.rule_id == "GRAPH-COMMUNITY-STRUCTURE")
+    serialized = json.dumps(community.to_dict())
+    assert "private-alpha" not in serialized
+    assert "private-beta" not in serialized
+    assert community.severity == "informational"
+    assert community.confidence == "low"
+    assert community.verification == "unverified"
+    assert "modularity=" in community.evidence[0]
+
+
+def test_sparse_star_does_not_create_a_high_modularity_community_finding(tmp_path):
+    rows = [["center", f"leaf-{index}"] for index in range(12)]
+    path = write_edges(tmp_path / "star.edges.csv", rows)
+    edges, duplicates, loops = _read_edge_list(path)
+    from aegischain.graph_intelligence import analyze_graph
+
+    findings = analyze_graph(path, tmp_path, edges, duplicates, loops)
+    assert not any(item.rule_id == "GRAPH-COMMUNITY-STRUCTURE" for item in findings)
