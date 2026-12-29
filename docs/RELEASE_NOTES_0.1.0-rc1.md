@@ -4,8 +4,8 @@
 
 **Exact validated main commit:** `41f4a5cb8edabd09e9ce0d70998bb76a4e9e447c`
 
-- **Security CI:** [run 52454982898](https://github.com/MOKOOLI/aegischain/actions/runs/52442646251) — all 7 jobs passed on this exact main commit.
-- **Python distribution validation:** [run 52454982837](https://github.com/MOKOOLI/aegischain/actions/runs/52442646194) — wheel and source distribution built, metadata validated, clean-environment installation and CLI smoke tests passed.
+- **Security CI:** [run 52454982898](https://github.com/MOKOOLI/aegischain/actions/runs/52454982898) — all 7 jobs passed on this exact main commit.
+- **Python distribution validation:** [run 52454982837](https://github.com/MOKOOLI/aegischain/actions/runs/52454982837) — wheel and source distribution built, metadata validated, clean-environment installation and CLI smoke tests passed.
 - **Python regression suite:** 429 passed.
 - **Foundry:** 19 passed, 0 failed, 0 skipped.
 - **Bubblewrap integration:** 5 passed; hosted runner behavior remains fail-closed where user namespaces are denied. This is not positive isolation proof.
