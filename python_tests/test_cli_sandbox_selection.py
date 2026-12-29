@@ -72,7 +72,13 @@ def test_cli_selects_only_explicitly_requested_sandbox_adapter(
         ],
     )
     assert cli.main() == 0
-    assert len(captured["adapters"]) == 4
+    assert len(captured["adapters"]) == 8
+    assert {item.name for item in captured["adapters"] if not isinstance(item, SandboxedJSONAdapter)}.issuperset({
+        "aegischain-api-security",
+        "aegischain-local-appsec",
+        "aegischain-ci-security",
+        "aegischain-crypto-inventory",
+    })
     selected = [item.name for item in captured["adapters"] if isinstance(item, SandboxedJSONAdapter)]
     assert selected == [adapter_name]
     capsys.readouterr()
@@ -146,7 +152,13 @@ def test_cli_sandbox_all_selects_every_builtin_specialist(tmp_path, monkeypatch,
         "model-evaluation",
         "model-robustness",
     ]
-    assert len(captured["adapters"]) == 4
+    assert len(captured["adapters"]) == 8
+    assert {item.name for item in captured["adapters"] if not isinstance(item, SandboxedJSONAdapter)}.issuperset({
+        "aegischain-api-security",
+        "aegischain-local-appsec",
+        "aegischain-ci-security",
+        "aegischain-crypto-inventory",
+    })
     capsys.readouterr()
 
 

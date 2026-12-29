@@ -298,3 +298,59 @@ def test_cli_can_select_fail_closed_sandboxed_model_evaluation_adapter(tmp_path,
     capsys.readouterr()
     selected = next(item for item in captured["adapters"] if item.name == "model-evaluation")
     assert isinstance(selected, SandboxedJSONAdapter)
+
+
+
+def test_cli_registers_local_static_api_supply_chain_and_crypto_adapters(tmp_path, monkeypatch, capsys):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    (workspace / "openapi.json").write_text(json.dumps({
+        "openapi": "3.0.3",
+        "paths": {"/health": {"get": {"responses": {"200": {"description": "ok"}}}}},
+    }), encoding="utf-8")
+    (workspace / "crypto.py").write_text("SIGNATURE_ALGORITHM = ECDSA\\n", encoding="utf-8")
+    workflow_dir = workspace / ".github" / "workflows"
+    workflow_dir.mkdir(parents=True)
+    (workflow_dir / "ci.yml").write_text(
+        "name: local-test\\non: [push]\\njobs:\\n  test:\\n    runs-on: ubuntu-latest\\n    steps:\\n      - uses: actions/checkout@main\\n",
+        encoding="utf-8",
+    )
+    manifest = workspace / "assessment.json"
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0",
+        "assessment_id": "cli-static-specialists",
+        "authorization": {
+            "authorized": True,
+            "scope_description": "Owned synthetic API, workflow, and crypto source fixtures",
+        },
+        "targets": [{"kind": "repository", "path": "."}],
+        "modules": {
+            "web_api_appsec": True,
+            "software_supply_chain": True,
+            "cryptography_pqc": True,
+        },
+    }), encoding="utf-8")
+    output = workspace / "build" / "report"
+    monkeypatch.setattr("sys.argv", [
+        "aegis", "run-assessment",
+        "--manifest", str(manifest),
+        "--workspace-root", str(workspace),
+        "--output-dir", str(output),
+    ])
+
+    assert main() == 0
+    response = json.loads(capsys.readouterr().out)
+    assert response["coverage"]["web_api_appsec"] == "completed"
+    assert response["coverage"]["software_supply_chain"] == "completed"
+    assert response["coverage"]["cryptography_pqc"] == "completed"
+    report = json.loads((output / "assessment.json").read_text(encoding="utf-8"))
+    names = {item["adapter_name"] for item in report["executions"]}
+    assert names == {
+        "aegischain-api-security",
+        "aegischain-local-appsec",
+        "aegischain-ci-security",
+        "aegischain-crypto-inventory",
+    }
+    assert any(item["rule_id"] == "API-AUTH-001" for item in report["findings"])
+    assert any(item["rule_id"] == "CRYPTO-PQC-001" for item in report["findings"])
+    assert all(item["verification"] == "unverified" for item in report["findings"])

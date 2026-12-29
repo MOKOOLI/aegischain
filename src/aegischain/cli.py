@@ -15,6 +15,10 @@ from .data_intelligence import DataIntelligenceAdapter
 from .graph_intelligence import GraphIntelligenceAdapter
 from .model_evaluation_adapter import ModelEvaluationAdapter
 from .model_robustness_adapter import ModelRobustnessAdapter
+from .api_security import APISecurityAdapter
+from .appsec import LocalAppSecAdapter
+from .ci_security import CICDSecurityAdapter
+from .crypto_inventory import CryptoInventoryAdapter
 from .sandboxed_adapters import (
     data_intelligence_sandbox_adapter,
     graph_intelligence_sandbox_adapter,
@@ -307,6 +311,15 @@ def main() -> int:
                     ))
                 else:
                     adapters.append(trusted_type())
+
+            # Register every implemented local static specialist. The manifest's
+            # enabled_modules remains the sole authority for whether each runs.
+            adapters.extend((
+                APISecurityAdapter(),
+                LocalAppSecAdapter(),
+                CICDSecurityAdapter(),
+                CryptoInventoryAdapter(),
+            ))
             result = run_assessment(manifest, args.workspace_root, adapters)
             paths = write_assessment_result(
                 result, args.output_dir, evidence_root=args.workspace_root, source_commit=args.source_commit
