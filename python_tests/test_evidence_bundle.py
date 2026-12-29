@@ -117,7 +117,7 @@ class EvidenceBundleVerifierTests(unittest.TestCase):
         (self.root / "linked-dir").symlink_to(external, target_is_directory=True)
         digest = hashlib.sha256(b"payload").hexdigest()
         (self.root / "SHA256SUMS.txt").write_text(
-            f"{digest}  linked-dir/payload.txt\\n", encoding="utf-8"
+            f"{digest}  linked-dir/payload.txt\n", encoding="utf-8"
         )
         with self.assertRaisesRegex(EvidenceValidationError, "symlink is not allowed"):
             verify_bundle(self.root, reject_unlisted=False)
