@@ -53,7 +53,7 @@ docs/
 .github/workflows/
 ```
 
-A first Python finding model and Slither JSON normalizer are also included. Imported findings remain **unverified** until independently reproduced. A Python finding model, Slither JSON normalizer, SARIF exporter, and fail-closed agent tool-policy primitive are included. Imported analyzer findings remain **unverified** until independently reproduced. Additional analyzers and services will be introduced only when their interfaces, threat models, and tests are ready.
+A Python finding model, Slither JSON normalizer, SARIF exporter, and fail-closed agent tool-policy primitive are included. Imported analyzer findings remain **unverified** until independently reproduced. Additional analyzers and services will be introduced only when their interfaces, threat models, and tests are ready.
 
 ## Quick start
 

@@ -7,6 +7,19 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+MAX_MANIFEST_BYTES = 1_000_000
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate keys so authorization and scope cannot be parser-ambiguous."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("manifest contains a duplicate JSON object key")
+        result[key] = value
+    return result
+
+
 SUPPORTED_MODULES = {
     "evm_smart_contract",
     "blockchain_protocol",
@@ -24,9 +37,19 @@ def load_manifest(path: str | Path) -> dict[str, Any]:
     """Load a UTF-8 JSON manifest; JSON is a strict subset of YAML 1.2."""
     source = Path(path)
     try:
-        payload = json.loads(source.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        raise ValueError(f"cannot read assessment manifest: {exc}") from exc
+        if source.is_symlink() or not source.is_file():
+            raise ValueError("manifest must be a regular, non-symlink file")
+        if source.stat().st_size > MAX_MANIFEST_BYTES:
+            raise ValueError(f"manifest exceeds {MAX_MANIFEST_BYTES} byte limit")
+        raw = source.read_bytes()
+        if len(raw) > MAX_MANIFEST_BYTES:
+            raise ValueError(f"manifest exceeds {MAX_MANIFEST_BYTES} byte limit")
+        payload = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_unique_object,
+        )
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError, RecursionError):
+        raise ValueError("cannot read assessment manifest: invalid, ambiguous, or oversized JSON") from None
     validate_manifest(payload)
     return payload
 
@@ -51,7 +74,7 @@ def resolve_target_paths(payload: Any, workspace_root: str | Path) -> tuple[Path
         candidate = root / target["path"].replace(chr(92), "/")
         try:
             actual = candidate.resolve(strict=True)
-        except (OSError, RuntimeError) as exc:
+        except (OSError, RuntimeError, ValueError) as exc:
             raise ValueError(f"targets[{index}] cannot be resolved: {exc}") from exc
         if not actual.is_relative_to(root):
             raise ValueError(f"targets[{index}] resolves outside the workspace")

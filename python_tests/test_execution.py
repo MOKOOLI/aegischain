@@ -1,0 +1,194 @@
+import json
+
+import pytest
+
+from aegischain.adapter import AdapterResult, AdapterStatus, SecurityAdapter
+from aegischain.execution import run_assessment, write_assessment_result
+from aegischain.finding import EvidenceLocation, Finding, stable_fingerprint
+
+
+def manifest(*, authorized=True, enabled=None, kind="repository"):
+    modules = {
+        "evm_smart_contract": False,
+        "blockchain_protocol": False,
+        "ai_agent_llm": False,
+        "web_api_appsec": True,
+        "cloud_container": False,
+        "software_supply_chain": False,
+        "cryptography_pqc": False,
+        "data_privacy_governance": False,
+        "operational_resilience": False,
+    }
+    if enabled is not None:
+        modules = enabled
+    return {
+        "schema_version": "1.0",
+        "assessment_id": "execution-test-001",
+        "authorization": {
+            "authorized": authorized,
+            "scope_description": "Owned local fixture for orchestrator tests",
+        },
+        "targets": [{"kind": kind, "path": "."}],
+        "modules": modules,
+    }
+
+
+def sample_finding(analyzer="fixture"):
+    location = EvidenceLocation(source_file="fixture.json", element_type="test")
+    return Finding(
+        schema_version="1.0",
+        fingerprint=stable_fingerprint(analyzer, "TEST-001", "Fixture signal", (location,)),
+        analyzer=analyzer,
+        analyzer_version="1.0",
+        rule_id="TEST-001",
+        title="Fixture signal",
+        description="A deterministic test finding.",
+        severity="low",
+        confidence="medium",
+        verification="unverified",
+        locations=(location,),
+        evidence=("Synthetic fixture only.",),
+    )
+
+
+class FixtureAdapter(SecurityAdapter):
+    domain = "web_api_appsec"
+    supported_target_kinds = frozenset({"repository", "source", "config"})
+
+    def __init__(self, name, status=AdapterStatus.COMPLETED, findings=(), limitations=(), metadata=None):
+        self.name = name
+        self.version = "1.0"
+        self.result_status = status
+        self.result_findings = tuple(findings)
+        self.result_limitations = tuple(limitations)
+        self.metadata = metadata or {}
+        self.calls = 0
+
+    def analyze(self, context):
+        self.calls += 1
+        return AdapterResult(
+            adapter_name=self.name,
+            adapter_version=self.version,
+            domain=self.domain,
+            status=self.result_status,
+            findings=self.result_findings,
+            limitations=self.result_limitations,
+            execution_metadata=self.metadata,
+        )
+
+
+def test_runs_only_registered_adapters_for_enabled_domains(tmp_path):
+    adapter = FixtureAdapter("api-fixture", findings=(sample_finding(),))
+    result = run_assessment(manifest(), tmp_path, [adapter])
+    assert adapter.calls == 1
+    assert result.execution_status == "completed"
+    assert result.coverage["web_api_appsec"] == "completed"
+    assert result.coverage["cloud_container"] == "not_selected"
+    payload = result.to_dict()
+    assert payload["authorization"]["authorized"] is True
+    assert payload["authorization"]["scope_description"] == "Owned local fixture for orchestrator tests"
+    assert payload["target_scope"] == {"target_count": 1, "target_kinds": ["repository"]}
+    assert len(result.findings) == 1
+
+
+def test_missing_enabled_domain_adapter_is_explicitly_unsupported(tmp_path):
+    modules = manifest()["modules"]
+    modules["cloud_container"] = True
+    result = run_assessment(manifest(enabled=modules), tmp_path, [])
+    assert result.execution_status == "partial"
+    assert result.coverage["web_api_appsec"] == "unsupported"
+    assert result.coverage["cloud_container"] == "unsupported"
+    assert all(item.status is AdapterStatus.UNSUPPORTED for item in result.executions)
+
+
+def test_multiple_adapters_can_share_one_domain(tmp_path):
+    first = FixtureAdapter("api-schema", findings=(sample_finding("schema"),))
+    second = FixtureAdapter("cors-config", findings=(sample_finding("cors"),))
+    result = run_assessment(manifest(), tmp_path, [second, first])
+    assert first.calls == second.calls == 1
+    assert len(result.executions) == 2
+    assert len(result.findings) == 2
+    assert [item.adapter_name for item in result.executions] == ["api-schema", "cors-config"]
+
+
+def test_adapter_failure_is_isolated_and_secret_exception_text_is_not_reported(tmp_path):
+    class BrokenAdapter(FixtureAdapter):
+        def analyze(self, context):
+            raise RuntimeError("token=super-secret-value")
+
+    broken = BrokenAdapter("broken")
+    healthy = FixtureAdapter("healthy", findings=(sample_finding("healthy"),))
+    result = run_assessment(manifest(), tmp_path, [broken, healthy])
+    assert result.execution_status == "partial"
+    assert result.coverage["web_api_appsec"] == "partial"
+    assert len(result.findings) == 1
+    serialized = json.dumps(result.to_dict())
+    assert "super-secret-value" not in serialized
+    assert "RuntimeError" in serialized
+
+
+def test_unsupported_target_kind_does_not_invoke_adapter(tmp_path):
+    adapter = FixtureAdapter("repository-only")
+    result = run_assessment(manifest(kind="artifact"), tmp_path, [adapter])
+    assert adapter.calls == 0
+    assert result.coverage["web_api_appsec"] == "unsupported"
+
+
+def test_disabled_adapter_is_not_invoked(tmp_path):
+    modules = manifest()["modules"]
+    modules["web_api_appsec"] = False
+    modules["evm_smart_contract"] = True
+    adapter = FixtureAdapter("disabled-api")
+    result = run_assessment(manifest(enabled=modules), tmp_path, [adapter])
+    assert adapter.calls == 0
+    assert result.coverage["web_api_appsec"] == "not_selected"
+    assert result.coverage["evm_smart_contract"] == "unsupported"
+
+
+def test_untrusted_or_missing_authorization_prevents_every_adapter_call(tmp_path):
+    adapter = FixtureAdapter("must-not-run")
+    payload = manifest(authorized=False)
+    with pytest.raises(ValueError, match="explicit authorization"):
+        run_assessment(payload, tmp_path, [adapter])
+    assert adapter.calls == 0
+
+
+def test_duplicate_adapter_identity_is_rejected(tmp_path):
+    first = FixtureAdapter("same")
+    second = FixtureAdapter("same")
+    with pytest.raises(ValueError, match="duplicate adapter"):
+        run_assessment(manifest(), tmp_path, [first, second])
+
+
+def test_result_is_deterministic_for_adapter_registration_order(tmp_path):
+    first = FixtureAdapter("alpha", findings=(sample_finding("alpha"),))
+    second = FixtureAdapter("beta", findings=(sample_finding("beta"),))
+    forward = run_assessment(manifest(), tmp_path, [first, second]).to_dict()
+    reverse = run_assessment(manifest(), tmp_path, [second, first]).to_dict()
+    assert forward == reverse
+
+
+def test_execution_metadata_is_allowlisted_and_bounded(tmp_path):
+    adapter = FixtureAdapter(
+        "metadata",
+        metadata={
+            "mode": "local_static_only",
+            "files_considered": "12",
+            "secret_token": "must-not-appear",
+            "rpc_url": "https://user:password@example.invalid",
+            "long_value": "x" * 300,
+        },
+    )
+    result = run_assessment(manifest(), tmp_path, [adapter])
+    metadata = result.to_dict()["executions"][0]["execution_metadata"]
+    assert metadata == {"files_considered": "12", "mode": "local_static_only"}
+
+
+def test_write_assessment_result_creates_three_deterministic_artifacts(tmp_path):
+    adapter = FixtureAdapter("writer", findings=(sample_finding(),))
+    result = run_assessment(manifest(), tmp_path, [adapter])
+    paths = write_assessment_result(result, tmp_path / "out")
+    assert set(paths) == {"assessment.json", "assessment.md", "assessment.sarif"}
+    payload = json.loads((tmp_path / "out" / "assessment.json").read_text(encoding="utf-8"))
+    assert payload["execution_status"] == "completed"
+    assert json.loads((tmp_path / "out" / "assessment.sarif").read_text(encoding="utf-8"))["version"] == "2.1.0"
