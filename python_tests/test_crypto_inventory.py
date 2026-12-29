@@ -12,10 +12,13 @@ def test_inventory_flags_quantum_vulnerable_public_key_algorithms_as_info_only(t
     assert all(item.confidence == "low" for item in findings)
 
 
-def test_inventory_does_not_flag_symmetric_crypto_as_pqc_issue(tmp_path):
+def test_inventory_tracks_symmetric_crypto_without_classifying_it_as_public_key_pqc(tmp_path):
     source = tmp_path / "crypto.py"
     source.write_text("cipher = AES256\nhash_name = SHA256\n", encoding="utf-8")
-    assert inventory_file(source) == ()
+    findings = inventory_file(source)
+    assert findings
+    assert {item.rule_id for item in findings} == {"CRYPTO-PQC-004"}
+    assert all("not classified here as directly quantum-vulnerable" in item.description for item in findings)
 
 
 def test_inventory_is_deterministic_and_ignores_non_source_files(tmp_path):
@@ -54,7 +57,7 @@ def test_inventory_detects_protocol_library_and_public_key_context(tmp_path):
     records = {(item.rule_id, item.locations[0].element_name, item.locations[0].element_type) for item in findings}
     assert ("CRYPTO-PQC-002", "TLS", "cryptographic_protocol") in records
     assert ("CRYPTO-PQC-003", "OpenSSL", "cryptographic_library") in records
-    assert ("CRYPTO-PQC-001", "X25519", "cryptographic_usage") in records
+    assert ("CRYPTO-PQC-001", "X25519", "cryptographic_algorithm") in records
     assert all(item.verification == "unverified" and item.confidence == "low" for item in findings)
 
 
