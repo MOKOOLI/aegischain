@@ -89,6 +89,8 @@ def _npm_components(path: Path, relative: str) -> list[dict]:
             "version": version,
             "purl": _purl("npm", name, version),
             "manifest": relative,
+            **({"integrity": item["integrity"]} if isinstance(item.get("integrity"), str) else {}),
+            **({"resolved": item["resolved"]} if isinstance(item.get("resolved"), str) else {}),
         })
     return result
 
@@ -270,7 +272,7 @@ def inventory_roots(workspace_root: str | Path, roots: list[str]) -> dict:
     for item in package_records:
         key = item["purl"]
         previous = unique.get(key)
-        identity_fields = ("ecosystem", "name", "version", "purl", "source", "checksum", "commit", "revision")
+        identity_fields = ("ecosystem", "name", "version", "purl", "source", "checksum", "integrity", "resolved", "commit", "revision")
         if previous:
             if any(previous.get(field) != item.get(field) for field in identity_fields):
                 raise InventoryError(f"conflicting lockfile identity for {key}")
@@ -339,6 +341,10 @@ def build_bom(*, source_commit: str, workspace_root: str | Path, roots: list[str
             component["properties"].append({"name": "aegischain:lockfile:source", "value": item["source"]})
         if item.get("checksum"):
             component["hashes"] = [{"alg": "SHA-256", "content": item["checksum"]}]
+        if item.get("integrity"):
+            component["properties"].append({"name": "aegischain:npm:integrity", "value": item["integrity"]})
+        if item.get("resolved"):
+            component["properties"].append({"name": "aegischain:npm:resolved", "value": item["resolved"]})
         if item.get("commit"):
             component["properties"].append({"name": "aegischain:foundry:commit", "value": item["commit"]})
         if item.get("revision"):
