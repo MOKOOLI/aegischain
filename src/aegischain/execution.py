@@ -10,21 +10,35 @@ bounded, read-only, and compliant with the project's execution policy.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+import hashlib
 import json
+import shutil
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from .adapter import AdapterContext, AdapterResult, AdapterStatus, SecurityAdapter
 from .finding import Finding
+from .evidence_provenance import build_evidence_manifest, serialize_evidence_manifest
 from .manifest import SUPPORTED_MODULES
 from .report import render_markdown
 from .sarif import to_sarif
+from .risk_correlation import correlate_cross_domain_findings
+from .sandbox_adapter import SandboxedJSONAdapter
 
 _METADATA_ALLOWLIST = frozenset({
     "mode", "network", "files_considered", "migration_status",
     "pqc_reference", "target_commit", "tool_version", "config_digest",
-    "invocation_digest", "blocks_considered", "components_considered",
+    "invocation_digest", "manifest_digest", "runtime_config_digest", "execution_boundary", "isolation_status", "blocks_considered", "components_considered", "model", "anomaly_method",
+    "datasets_considered", "rows_analyzed", "features_analyzed", "model_version",
+    "nodes_analyzed", "edges_analyzed", "components_analyzed", "graph_model", "temporal_analysis",
+    "evaluation_status", "evaluation_dataset_count", "evaluation_samples", "evaluation_threshold",
+    "evaluation_precision", "evaluation_recall", "evaluation_specificity", "evaluation_f1",
+    "evaluation_balanced_accuracy", "evaluation_roc_auc", "evaluation_brier_score",
+    "robustness_status", "robustness_dataset_count", "robustness_samples", "robustness_flip_count",
+    "robustness_flip_rate", "robustness_mean_score_shift", "robustness_max_score_shift",
+    "robustness_clean_accuracy", "robustness_perturbed_accuracy", "robustness_accuracy_delta",
+    "robustness_clean_auc", "robustness_perturbed_auc", "robustness_auc_delta",
 })
 _MAX_ARTIFACT_REFS = 100
 _MAX_ARTIFACT_REF_CHARS = 512
@@ -103,6 +117,7 @@ class AssessmentResult:
                 "confirmed_count": verification.get("confirmed", 0),
             },
             "findings": [item.to_dict() for item in self.findings],
+            "cross_domain_correlations": correlate_cross_domain_findings(self.executions, self.findings),
             "interpretation": (
                 "Only returned adapter results count as executed. Unsupported, "
                 "skipped, partial, and failed coverage remains visible. Automated "
@@ -126,6 +141,82 @@ def _safe_metadata(metadata: Mapping[str, str]) -> dict[str, str]:
     return safe
 
 
+def _execution_attestation(
+    adapter: SecurityAdapter,
+    context: AdapterContext,
+    result: AdapterResult | None,
+) -> dict[str, str]:
+    """Create parent-owned, deterministic execution metadata.
+
+    Only the exact built-in sandbox bridge can be labeled as Bubblewrap. A
+    child-provided metadata field never decides the execution boundary.
+    """
+    sandboxed = type(adapter) is SandboxedJSONAdapter
+    config_digest: str | None = None
+    if sandboxed:
+        sandbox_config = {
+            "command": list(adapter.command),
+            "runtime_roots": [str(item) for item in adapter.runtime_roots],
+            "bwrap_path": str(adapter.bwrap_path) if adapter.bwrap_path is not None else (shutil.which("bwrap") or "unavailable"),
+            "policy": asdict(adapter.policy),
+        }
+        config_digest = hashlib.sha256(
+            json.dumps(sandbox_config, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+        ).hexdigest()
+
+    target_scope = [
+        {"kind": kind, "path": path.relative_to(context.workspace_root).as_posix()}
+        for kind, path in zip(context.target_kinds, context.target_paths, strict=True)
+    ]
+    manifest_digest = hashlib.sha256(
+        json.dumps(
+            context.manifest, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=True, allow_nan=False,
+        ).encode("ascii")
+    ).hexdigest()
+    invocation = {
+        "assessment_id": context.assessment_id,
+        "manifest_digest": manifest_digest,
+        "adapter": {"name": adapter.name, "version": adapter.version, "domain": adapter.domain},
+        "target_scope": target_scope,
+        "runtime_config_digest": config_digest,
+    }
+    invocation_digest = hashlib.sha256(
+        json.dumps(invocation, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+    ).hexdigest()
+
+    child_boundary_confirmed = (
+        sandboxed
+        and result is not None
+        and result.execution_metadata.get("mode") == "bubblewrap"
+        and result.execution_metadata.get("network") == "disabled"
+    )
+    if child_boundary_confirmed:
+        mode = "bubblewrap"
+        network = "disabled"
+        isolation = "established"
+    elif sandboxed:
+        mode = "bubblewrap_failed_closed"
+        network = "not_established"
+        isolation = "failed_closed"
+    else:
+        mode = "in_process_trusted"
+        network = "not_enforced"
+        isolation = "not_isolated"
+
+    metadata = {
+        "mode": mode,
+        "network": network,
+        "execution_boundary": "bubblewrap" if sandboxed else "in_process_trusted",
+        "isolation_status": isolation,
+        "invocation_digest": invocation_digest,
+        "manifest_digest": manifest_digest,
+    }
+    if config_digest is not None:
+        metadata["runtime_config_digest"] = config_digest
+    return metadata
+
+
 def _safe_artifacts(artifacts: tuple[str, ...]) -> tuple[str, ...]:
     """Retain bounded opaque evidence references; never dereference them here."""
     return tuple(
@@ -139,6 +230,12 @@ def _safe_artifacts(artifacts: tuple[str, ...]) -> tuple[str, ...]:
 def _domain_status(statuses: list[AdapterStatus]) -> str:
     if not statuses:
         return AdapterStatus.UNSUPPORTED.value
+    # SKIPPED means an adapter had no applicable input, not that an executed
+    # specialist failed. Ignore it when other adapters provide domain coverage.
+    applicable = [status for status in statuses if status is not AdapterStatus.SKIPPED]
+    if not applicable:
+        return AdapterStatus.SKIPPED.value
+    statuses = applicable
     if all(status is AdapterStatus.COMPLETED for status in statuses):
         return AdapterStatus.COMPLETED.value
     if all(status is AdapterStatus.FAILED for status in statuses):
@@ -231,7 +328,10 @@ def run_assessment(
                         limitations=tuple(
                             item[:_MAX_LIMITATION_CHARS] for item in result.limitations
                         ),
-                        execution_metadata=_safe_metadata(result.execution_metadata),
+                        execution_metadata={
+                            **_safe_metadata(result.execution_metadata),
+                            **_execution_attestation(adapter, context, result),
+                        },
                     )
                     findings.extend(result.findings)
                 except Exception as exc:
@@ -244,6 +344,7 @@ def run_assessment(
                             "Adapter execution failed; exception details were suppressed. "
                             f"Failure type: {type(exc).__name__}.",
                         ),
+                        execution_metadata=_execution_attestation(adapter, context, None),
                     )
             executions.append(execution)
             domain_statuses[domain].append(execution.status)
@@ -283,8 +384,11 @@ def run_assessment(
 def write_assessment_result(
     result: AssessmentResult,
     output_dir: str | Path,
+    *,
+    evidence_root: str | Path | None = None,
+    source_commit: str | None = None,
 ) -> dict[str, str]:
-    """Write deterministic JSON, Markdown, and SARIF without launching new scans."""
+    """Write deterministic reports and, optionally, a hash-only evidence manifest."""
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
     payload = result.to_dict()
@@ -295,6 +399,16 @@ def write_assessment_result(
             to_sarif(result.findings), sort_keys=True, indent=2, ensure_ascii=False
         ) + "\n",
     }
+    if evidence_root is not None:
+        artifact_refs = (
+            reference
+            for execution in result.executions
+            for reference in execution.evidence_artifacts
+        )
+        provenance = build_evidence_manifest(
+            result.assessment_id, evidence_root, artifact_refs, source_commit=source_commit
+        )
+        outputs["evidence-manifest.json"] = serialize_evidence_manifest(provenance)
     paths: dict[str, str] = {}
     for filename, content in outputs.items():
         path = destination / filename

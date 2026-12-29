@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "assessment_id": "local-graph-review",
+  "authorization": {
+    "authorized": true,
+    "scope_description": "Locally owned synthetic or explicitly authorized graph edge lists"
+  },
+  "targets": [
+    {"kind": "repository", "path": "examples/datasets"}
+  ],
+  "modules": {
+    "graph_intelligence": true
+  }
+}

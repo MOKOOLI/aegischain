@@ -1,0 +1,5 @@
+y_true,clean_score,perturbed_score
+0,0.10,0.10
+0,0.20,0.70
+1,0.80,0.40
+1,0.90,0.90

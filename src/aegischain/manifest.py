@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from .secure_io import read_regular_file_nofollow
+
 MAX_MANIFEST_BYTES = 1_000_000
 
 
@@ -29,27 +31,22 @@ SUPPORTED_MODULES = {
     "software_supply_chain",
     "cryptography_pqc",
     "data_privacy_governance",
+    "data_science_ml",
+    "graph_intelligence",
     "operational_resilience",
 }
 
 
 def load_manifest(path: str | Path) -> dict[str, Any]:
     """Load a UTF-8 JSON manifest; JSON is a strict subset of YAML 1.2."""
-    source = Path(path)
     try:
-        if source.is_symlink() or not source.is_file():
-            raise ValueError("manifest must be a regular, non-symlink file")
-        if source.stat().st_size > MAX_MANIFEST_BYTES:
-            raise ValueError(f"manifest exceeds {MAX_MANIFEST_BYTES} byte limit")
-        raw = source.read_bytes()
-        if len(raw) > MAX_MANIFEST_BYTES:
-            raise ValueError(f"manifest exceeds {MAX_MANIFEST_BYTES} byte limit")
+        raw = read_regular_file_nofollow(path, max_bytes=MAX_MANIFEST_BYTES)
         payload = json.loads(
             raw.decode("utf-8"),
             object_pairs_hook=_unique_object,
         )
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError, RecursionError):
-        raise ValueError("cannot read assessment manifest: invalid, ambiguous, or oversized JSON") from None
+        raise ValueError("cannot read assessment manifest: invalid, ambiguous, oversized, or unsafe file") from None
     validate_manifest(payload)
     return payload
 

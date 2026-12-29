@@ -175,6 +175,36 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines.extend(["", "## Domain coverage", ""])
     for module, status in report["coverage"].items():
         lines.append(f"- {_escape_markdown(module)}: {_escape_markdown(status)}")
+    executions = report.get("executions")
+    if executions is not None:
+        lines.extend(["", "## Execution ledger", ""])
+        if not executions:
+            lines.append("No adapter execution records were supplied.")
+            lines.append("")
+        for execution in executions:
+            metadata = execution.get("execution_metadata") or {}
+            identity = execution.get("adapter_name") or "no adapter registered"
+            version = execution.get("adapter_version") or "n/a"
+            lines.extend([
+                f"### {_escape_markdown(str(identity))} ({_escape_markdown(str(version))})",
+                "",
+                f"- Domain: {_escape_markdown(str(execution.get('domain', 'unknown')))}",
+                f"- Status: {_escape_markdown(str(execution.get('status', 'unknown')))}",
+                f"- Boundary: {_escape_markdown(str(metadata.get('execution_boundary', 'not_recorded')))}",
+                f"- Isolation: {_escape_markdown(str(metadata.get('isolation_status', 'not_recorded')))}",
+                f"- Network: {_escape_markdown(str(metadata.get('network', 'not_recorded')))}",
+                f"- Invocation digest: {_escape_markdown(str(metadata.get('invocation_digest', 'not_recorded')))}",
+            ])
+            if metadata.get("runtime_config_digest"):
+                lines.append(
+                    f"- Runtime config digest: {_escape_markdown(str(metadata['runtime_config_digest']))}"
+                )
+            if execution.get("limitations"):
+                lines.append("- Limitations:")
+                lines.extend(
+                    f"  - {_escape_markdown(str(item))}" for item in execution["limitations"]
+                )
+            lines.append("")
     lines.extend(["", "## Findings", ""])
     if not report["findings"]:
         lines.append("No normalized findings were supplied. This is not evidence that the target is secure.")
@@ -196,10 +226,30 @@ def render_markdown(report: dict[str, Any]) -> str:
             lines.append("")
         if item.get("remediation"):
             lines.extend(["Remediation:", "", _escape_markdown(item["remediation"]), ""])
+    correlations = report.get("cross_domain_correlations", [])
+    lines.extend(["## Cross-domain correlations", ""])
+    if not correlations:
+        lines.append("No cross-domain correlation hypotheses were produced.")
+        lines.append("")
+    else:
+        for item in correlations:
+            lines.extend([
+                "### Shared source location — hypothesis (low confidence)",
+                "",
+                f"- Source file: {_escape_markdown(str(item.get('source_file', 'unknown')))}",
+                f"- Domains: {_escape_markdown(', '.join(item.get('domains', [])))}",
+                f"- Related findings: {_escape_markdown(str(item.get('finding_count', 0)))}",
+                f"- Commit binding: {_escape_markdown(str(item.get('source_commit_binding', 'unbound')))}",
+                f"- Correlation ID: {_escape_markdown(str(item.get('correlation_id', '')))}",
+                "",
+            ])
+            for limitation in item.get("limitations", []):
+                lines.append(f"- {_escape_markdown(str(limitation))}")
+            lines.append("")
     lines.extend([
         "## Interpretation",
         "",
-        "This report only summarizes supplied normalized findings. Configured modules are not evidence of scanner execution. Findings remain unverified unless their verification state says otherwise. Absence of findings does not establish security.",
+        "This report only summarizes supplied normalized findings. Configured modules are not evidence of scanner execution. Findings remain unverified unless their verification state says otherwise. Cross-domain associations are low-confidence hypotheses and do not establish common cause, exploitability, or increased severity. Absence of findings does not establish security.",
         "",
     ])
     return "\n".join(lines)

@@ -1,10 +1,10 @@
 # AegisChain
 
-**AI-Native Cybersecurity & Blockchain Intelligence Platform**
+**Unified AI, Cybersecurity, Data & Quantum Intelligence Platform**
 
 *Detect. Verify. Explain. Secure.*
 
-AegisChain is an open-source, evidence-first security engineering platform. Its initial focus is reproducible smart-contract security analysis in isolated local environments. The architecture is designed to grow into Web3 threat intelligence, AI/LLM security, application and cloud security, and cryptographic agility.
+AegisChain is an open-source, evidence-first security engineering platform. Its initial focus is reproducible smart-contract security analysis in isolated local environments. The architecture connects Web3 threat intelligence, AI/LLM and agent security, machine learning, data science, application/cloud security, and post-quantum cryptographic agility.
 
 > **Current status:** Foundation / early development. Features are implemented only when code, tests, and reproducible evidence exist. No production-readiness claim is made.
 
@@ -12,12 +12,15 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 
 | Domain | Planned capabilities | Status |
 |---|---|---|
-| Smart contract security | Solidity analysis, exploit reproduction, remediation regression tests | Initial lab |
-| Blockchain intelligence | Read-only event ledger, reorg/finality handling, allowlisted contracts, deterministic privileged-change signals | Local core; RPC provider planned |
-| DeFi and cross-chain | Oracle assumptions, bridge message validation, replay and validator risks | Planned |
-| AI and LLM security | Action-bound tool approval, RAG tenant/freshness gates, mapped adversarial corpus | Local deterministic controls; no production LLM integration |
-| Application and cloud security | API, container, Kubernetes, CI/CD and supply-chain checks | Planned |
-| Cryptographic agility | Algorithm inventory and post-quantum migration readiness | Research/planned |
+| Smart contract security | Solidity analysis, local exploit fixtures, remediation regression tests | Local EVM lab and Foundry tests |
+| Blockchain intelligence | Read-only event ingestion, header continuity, reorg signals, confirmation-depth audit | Local injected-source and snapshot checks; provider trust and consensus remain unverified |
+| DeFi and cross-chain | Oracle assumptions, proxy/storage risks, signature replay fixtures | Local EVM fixtures; no live bridge or public-chain deployment |
+| AI and LLM security | Tool authorization, approval policy, retrieval and prompt-injection test foundations | Initial policy and corpus primitives; no production LLM integration |
+| Application and cloud security | API configuration, container posture, CI/CD and SBOM inventory | Local static checks; no DAST or cloud API scanning |
+| Cryptographic agility | Source-level algorithm inventory and post-quantum migration readiness | Local lexical inventory; no runtime cryptographic verification |
+| Data science and ML | Dataset profiling, drift, Isolation Forest, classifier evaluation, paired score robustness | Local profiling and model-evaluation adapters; all three ML specialists support opt-in Bubblewrap execution |
+| Graph intelligence | PageRank, connectivity, structural anomaly scoring, UTC temporal bursts | Local static and temporal edge-list adapters; opt-in Bubblewrap execution |
+| Cross-domain correlation | Shared-source hypotheses across security domains, commit-aware grouping | Deterministic, low-confidence correlation hints; no severity escalation |
 
 ## Engineering principles
 
@@ -27,10 +30,16 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 - **Reproducibility:** record commit SHA, tool versions, test command, and artifacts.
 - **No secrets:** never commit private keys, seed phrases, tokens, credentials, or production data.
 - **Modular architecture:** domain-specific analyzers share a common finding and evidence model.
+- **Privacy-aware analytics:** local datasets are bounded and read-only; raw cell values are never copied into findings.
+- **Model humility:** ML scores are unverified signals, not proof of fraud, compromise, or causation.
 
 ## Read-only chain intelligence core
 
 The initial chain-intelligence core accepts normalized block/event batches through an injected read-only provider contract. It enforces explicit chain and contract allowlists, bounded block ranges, event provenance, duplicate protection, known-parent reorg rollback, configurable finality depth, stale-observation flags, and deterministic event-linked risk signals. No RPC provider is bundled yet; no wallet, signing, or transaction-submission capability exists. See [Chain Intelligence](docs/CHAIN_INTELLIGENCE.md).
+
+## AI and agent security corpus
+
+A deterministic, no-paid-API adversarial corpus now covers tool allowlisting, action-bound destructive approvals, approval replay resistance, and RAG tenant/source/freshness/citation gates. Scenario status distinguishes executable tests from planned coverage. No model is trusted to authorize its own tools, and no production identity provider, cryptographic approval service, or sandbox is bundled. See [AI and Agent Security](docs/AI_AGENT_SECURITY.md) and [the scenario corpus](examples/ai-agent-security-corpus.json).
 
 ## AI and agent security corpus
 
@@ -74,17 +83,46 @@ Python finding normalizer (Python 3.11+):
 
 ```bash
 python -m pip install -e ".[dev]"
+# Optional Ed25519 evidence signing and verification
+python -m pip install -e ".[signatures]"
 python -m pytest
 python -m aegischain.slither_json path/to/slither.json
+
+# Check that this host can enforce the Bubblewrap isolation boundary
+aegis sandbox-doctor --sandbox-python /absolute/path/to/python --sandbox-runtime-root /absolute/path/to/python/runtime
+
+# Run all four built-in specialists through Bubblewrap in one batch:
+aegis run-assessment --manifest assessment.json --workspace-root . --output-dir build/aegis-report \\
+  --sandbox-all --sandbox-python /absolute/path/to/python \\
+  --sandbox-package-root /absolute/path/to/site-packages \\
+  --sandbox-runtime-root /absolute/path/to/python/runtime \\
+  --sandbox-runtime-root /usr
 
 # Validate an explicitly authorized, local-only assessment manifest
 aegis validate-manifest --manifest examples/local-assessment.json
 
+# Run the available local data/ML adapter and write one unified report
+aegis run-assessment --manifest examples/local-data-assessment.json --workspace-root . --output-dir build/data-report
+
+# Run local graph analytics over the synthetic edge-list example
+aegis run-assessment --manifest examples/local-graph-assessment.json --workspace-root . --output-dir build/graph-report
+
+# Run temporal graph activity analysis
+aegis run-assessment --manifest examples/local-temporal-graph-assessment.json --workspace-root . --output-dir build/temporal-graph-report
+
 # Render one report from normalized findings (no scanners are launched)
 aegis render-report --manifest examples/local-assessment.json --findings findings.json --output-dir build/aegis-report
+aegis verify-evidence --manifest build/aegis-report/evidence-manifest.json --workspace-root .
+# Optional: sign and verify the manifest using an independently trusted Ed25519 key
+# aegis sign-evidence --manifest build/aegis-report/evidence-manifest.json --private-key /secure/private.pem --signature-output build/aegis-report/evidence-signature.json --workspace-root .
+# aegis verify-evidence-signature --manifest build/aegis-report/evidence-manifest.json --signature build/aegis-report/evidence-signature.json --public-key /trusted/public.pem --workspace-root .
+# aegis verify-evidence-trusted --manifest build/aegis-report/evidence-manifest.json --signature build/aegis-report/evidence-signature.json --public-key /trusted/public.pem --trusted-keys /trusted/evidence-keys.json --minimum-registry-version 7 --workspace-root .
+
+# Audit a synthetic local block-header snapshot (no RPC or network access)
+aegis audit-chain-snapshot --input examples/local-chain-snapshot.json
 ```
 
-AegisChain is designed around one coordinated assessment and one evidence-linked report across EVM/blockchain, AI/agents, AppSec/API, cloud/container, supply chain, cryptography, data governance, and operational resilience. See [the Unified Assessment Model](docs/UNIFIED_ASSESSMENT_MODEL.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [AI/agent security](docs/AI_AGENT_SECURITY.md), and [security policy](SECURITY.md).
+AegisChain is designed around one coordinated assessment and one evidence-linked report across EVM/blockchain, AI/agents, AppSec/API, cloud/container, supply chain, cryptography, data science/ML, data governance, and operational resilience. See [Data Intelligence](docs/DATA_INTELLIGENCE.md), [Graph Intelligence](docs/GRAPH_INTELLIGENCE.md), [Model Evaluation](docs/MODEL_EVALUATION.md), [Model Card Template](docs/MODEL_CARD_TEMPLATE.md), and [Career Portfolio Guide](docs/CAREER_PORTFOLIO.md) for the analytics engines and portfolio walkthrough. See [the Unified Assessment Model](docs/UNIFIED_ASSESSMENT_MODEL.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [evidence provenance and linked integrity verification](docs/EVIDENCE_PROVENANCE.md), [detached Ed25519 evidence signatures and trusted signer registry](docs/EVIDENCE_SIGNATURES.md), [trusted signer registry and revocation policy](docs/EVIDENCE_TRUST_REGISTRY.md), [cross-domain correlation](docs/CROSS_DOMAIN_CORRELATION.md), [local chain integrity audit](docs/CHAIN_INTEGRITY.md), [chain audit validation](docs/CHAIN_INTEGRITY_VALIDATION.md), [sandboxed model robustness](docs/SANDBOXED_MODEL_ROBUSTNESS.md), [sandboxed model evaluation](docs/SANDBOXED_MODEL_EVALUATION.md), [sandboxed data and graph intelligence](docs/SANDBOXED_DATA_GRAPH_INTELLIGENCE.md), [sandbox host preflight](docs/SANDBOX_PREFLIGHT.md), [strict adapter sandbox and worker protocol](docs/ADAPTER_SANDBOX.md), [execution provenance and isolation ledger](docs/EXECUTION_PROVENANCE.md), [AI/agent security](docs/AI_AGENT_SECURITY.md), and [security policy](SECURITY.md).
 
 ## Responsible use
 

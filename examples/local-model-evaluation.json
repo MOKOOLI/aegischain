@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "assessment_id": "local-model-evaluation",
+  "authorization": {
+    "authorized": true,
+    "scope_description": "Locally owned synthetic classifier labels and scores"
+  },
+  "targets": [
+    {"kind": "repository", "path": "examples/datasets/synthetic-classifier.evaluation.csv"}
+  ],
+  "modules": {
+    "data_science_ml": true
+  }
+}
