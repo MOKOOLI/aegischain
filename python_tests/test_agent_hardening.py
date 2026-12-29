@@ -80,7 +80,7 @@ def test_tool_output_rejects_script_markup_duplicate_keys_and_non_json():
     assert validate_tool_output('{"text":"<script>alert(1)</script>"}', policy).decision == "reject"
     assert validate_tool_output('{"a":1,"a":2}', policy).decision == "reject"
     assert validate_tool_output('{"x":NaN}', policy).decision == "reject"
-    assert validate_tool_output(b"\\xff", policy).decision == "reject"
+    assert validate_tool_output(b"\xff", policy).decision == "reject"
 
 
 def test_tool_output_accepts_bounded_json_without_returning_untrusted_content():
