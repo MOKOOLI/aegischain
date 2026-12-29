@@ -15,7 +15,7 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 | Smart contract security | Solidity analysis, exploit reproduction, remediation regression tests | Initial lab |
 | Blockchain intelligence | Read-only event ledger, reorg/finality handling, allowlisted contracts, deterministic privileged-change signals | Local core; RPC provider planned |
 | DeFi and cross-chain | Oracle assumptions, bridge message validation, replay and validator risks | Planned |
-| AI and LLM security | Prompt-injection testing, RAG boundaries, agent/tool authorization | Planned |
+| AI and LLM security | Action-bound tool approval, RAG tenant/freshness gates, mapped adversarial corpus | Local deterministic controls; broader agent controls planned |
 | Application and cloud security | API, container, Kubernetes, CI/CD and supply-chain checks | Planned |
 | Cryptographic agility | Algorithm inventory and post-quantum migration readiness | Research/planned |
 
@@ -31,6 +31,10 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 ## Read-only chain intelligence core
 
 The initial chain-intelligence core accepts normalized block/event batches through an injected read-only provider contract. It enforces explicit chain and contract allowlists, bounded block ranges, event provenance, duplicate protection, known-parent reorg rollback, configurable finality depth, stale-observation flags, and deterministic event-linked risk signals. No RPC provider is bundled yet; no wallet, signing, or transaction-submission capability exists. See [Chain Intelligence](docs/CHAIN_INTELLIGENCE.md).
+
+## AI and agent security corpus
+
+A deterministic, no-paid-API adversarial corpus now covers tool allowlisting, action-bound destructive approvals, approval replay resistance, and RAG tenant/source/freshness/citation gates. Scenario status distinguishes executable tests from planned coverage. No model is trusted to authorize its own tools, and no production identity provider, cryptographic approval service, or sandbox is bundled. See [AI and Agent Security](docs/AI_AGENT_SECURITY.md) and [the scenario corpus](examples/ai-agent-security-corpus.json).
 
 ## Initial smart-contract lab
 
