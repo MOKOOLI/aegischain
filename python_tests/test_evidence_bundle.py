@@ -102,7 +102,7 @@ class EvidenceBundleVerifierTests(unittest.TestCase):
         link.symlink_to(target)
         digest = hashlib.sha256(target.read_bytes()).hexdigest()
         (self.root / "SHA256SUMS.txt").write_text(f"{digest}  linked.txt\n", encoding="utf-8")
-        with self.assertRaisesRegex(EvidenceValidationError, "not a regular file"):
+        with self.assertRaisesRegex(EvidenceValidationError, "symlink is not allowed"):
             verify_bundle(self.root)
 
     def test_rejects_unlisted_symlink(self):
