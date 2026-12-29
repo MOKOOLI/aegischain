@@ -27,7 +27,9 @@ def _safe_manifest_path(root: Path, raw_name: str) -> Path:
     if not raw_name or "\x00" in raw_name or "\\" in raw_name:
         raise EvidenceValidationError(f"invalid manifest path: {raw_name!r}")
     relative = PurePosixPath(raw_name)
-    if relative.is_absolute() or any(part in {"", ".", ".."} for part in relative.parts):
+    if (relative.is_absolute()
+            or relative.as_posix() != raw_name
+            or any(part in {"", ".", ".."} for part in relative.parts)):
         raise EvidenceValidationError(f"unsafe manifest path: {raw_name!r}")
     candidate = root.joinpath(*relative.parts)
     try:
