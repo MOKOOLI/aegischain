@@ -15,7 +15,7 @@ AegisChain is an open-source, evidence-first security engineering platform. Its 
 | Smart contract security | Solidity analysis, exploit reproduction, remediation regression tests | Initial lab |
 | Blockchain intelligence | Read-only event ledger, reorg/finality handling, allowlisted contracts, deterministic privileged-change signals | Local core; RPC provider planned |
 | DeFi and cross-chain | Oracle assumptions, bridge message validation, replay and validator risks | Planned |
-| AI and LLM security | Action-bound tool approval, RAG tenant/freshness gates, mapped adversarial corpus | Local deterministic controls; broader agent controls planned |
+| AI and LLM security | Action-bound tool approval, RAG tenant/freshness gates, mapped adversarial corpus | Local deterministic controls; no production LLM integration |
 | Application and cloud security | API, container, Kubernetes, CI/CD and supply-chain checks | Planned |
 | Cryptographic agility | Algorithm inventory and post-quantum migration readiness | Research/planned |
 
