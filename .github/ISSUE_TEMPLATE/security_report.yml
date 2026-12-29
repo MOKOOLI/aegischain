@@ -1,0 +1,16 @@
+name: Security report
+description: Do not disclose exploitable details publicly. Use private vulnerability reporting where available.
+title: "[Security]: "
+labels: ["security"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not post secrets, private keys, seed phrases, or third-party exploit details here.**
+        Prefer GitHub private vulnerability reporting or a private maintainer contact.
+  - type: textarea
+    id: summary
+    attributes:
+      label: High-level summary (non-sensitive)
+    validations:
+      required: true

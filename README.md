@@ -49,7 +49,7 @@ docs/
 .github/workflows/
 ```
 
-Additional analyzers and services will be introduced only when their interfaces, threat models, and tests are ready.
+A first Python finding model and Slither JSON normalizer are also included. Imported findings remain **unverified** until independently reproduced. A Python finding model, Slither JSON normalizer, SARIF exporter, and fail-closed agent tool-policy primitive are included. Imported analyzer findings remain **unverified** until independently reproduced. Additional analyzers and services will be introduced only when their interfaces, threat models, and tests are ready.
 
 ## Quick start
 
@@ -62,7 +62,21 @@ forge install
 forge test -vvv
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), and [SECURITY.md](SECURITY.md).
+Python finding normalizer (Python 3.11+):
+
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest
+python -m aegischain.slither_json path/to/slither.json
+
+# Validate an explicitly authorized, local-only assessment manifest
+aegis validate-manifest --manifest examples/local-assessment.json
+
+# Render one report from normalized findings (no scanners are launched)
+aegis render-report --manifest examples/local-assessment.json --findings findings.json --output-dir build/aegis-report
+```
+
+AegisChain is designed around one coordinated assessment and one evidence-linked report across EVM/blockchain, AI/agents, AppSec/API, cloud/container, supply chain, cryptography, data governance, and operational resilience. See [the Unified Assessment Model](docs/UNIFIED_ASSESSMENT_MODEL.md), [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [AI/agent security](docs/AI_AGENT_SECURITY.md), and [security policy](SECURITY.md).
 
 ## Responsible use
 
