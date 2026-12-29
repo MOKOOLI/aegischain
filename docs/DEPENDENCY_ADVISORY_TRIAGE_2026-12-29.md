@@ -35,15 +35,27 @@ This is a source-level reachability review, not a proof of non-exploitability or
 
 ## Verification criteria
 
-- [ ] Fresh CI run installs cryptography 51.0.1 or a later allowed 51.x patch.
-- [ ] Evidence signature and trusted-key registry tests pass.
-- [ ] Full Python suite passes.
-- [ ] pip-audit exits 0 and the artifact records the new scan.
-- [ ] CycloneDX runtime and CI environment SBOMs include the patched package version.
-- [ ] The uploaded checksums match the exact artifact contents.
+- [x] Exact-main CI run 52454982898 installed cryptography 51.0.1 in the runtime environment.
+- [x] Evidence signature and trusted-key registry tests passed within the 429-test Python suite.
+- [x] Full Python suite passed: 429 tests.
+- [x] pip-audit 2.10.1 exited 0 and reported no known vulnerabilities.
+- [x] Runtime and CI CycloneDX SBOMs were generated; the runtime environment resolved cryptography 51.0.1.
+- [x] CI generated and verified the evidence-bundle checksums; artifact 18116807119 is retained.
 
 ## References
 
 - [PyCA cryptography 51.0.1 on PyPI](https://pypi.org/project/cryptography/51.0.1/)
 - [PyCA cryptography changelog](https://cryptography.io/en/stable/changelog/)
 - [pip-audit JSON evidence from CI run 52432483521](https://github.com/MOKOOLI/aegischain/actions/runs/52432483521/artifacts/18108196165)
+
+
+## Remediation verification — exact main 2026-12-29
+
+- Source commit: `41f4a5cb8edabd09e9ce0d70998bb76a4e9e447c`.
+- Security CI: [run 52454982898](https://github.com/MOKOOLI/aegischain/actions/runs/52454982898), all 7 jobs successful.
+- Python suite: 429 passed, including evidence signature and trusted-key registry tests.
+- Runtime dependency: cryptography 51.0.1.
+- pip-audit 2.10.1: `No known vulnerabilities found`, exit code 0.
+- Checksummed SBOM/audit artifact: [18116807119](https://github.com/MOKOOLI/aegischain/actions/runs/52454982898/artifacts/18116807119).
+
+This closes the specific Python dependency remediation gate for the audited CI/runtime environments at this commit. It does not cover Solidity/Foundry packages, the Ubuntu runner OS, unobserved environments, or unknown vulnerabilities.
