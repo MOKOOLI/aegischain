@@ -46,6 +46,31 @@ Status labels describe implementation state, not ambition.
 - [ ] Interoperability and performance test harnesses.
 - [ ] No custom cryptographic primitive implementation.
 
+## Milestone 7 — Data science and machine learning
+- [x] Bounded local CSV profiling and data-quality signals.
+- [x] Robust MAD anomaly baseline and optional pinned Isolation Forest.
+- [x] Population Stability Index drift signal.
+- [x] Keep raw values out of findings and mark model outputs unverified.
+- [ ] Add temporal validation, graph features, and model evaluation metrics.
+- [ ] Add adversarial ML fixtures for poisoning, evasion, and leakage.
+- [ ] Add explainability and calibration evaluation for supervised models.
+
+## Milestone 7 — Graph intelligence
+- [x] Bounded local directed edge-list ingestion.
+- [x] PageRank and weakly connected components.
+- [x] Robust degree outlier and optional Isolation Forest signals.\n- [x] UTC hourly temporal burst baseline for timestamped edge lists.
+- [x] Pseudonymized node identifiers in findings.
+- [ ] Temporal graphs, community detection, and graph neural network research.
+- [ ] Cross-domain joins for chain, dependency, service, and agent graphs.
+
+## Milestone 8 — Graph intelligence
+- [x] Bounded local directed edge-list ingestion.
+- [x] PageRank and weakly connected components.
+- [x] Robust degree outlier and optional Isolation Forest signals.\n- [x] UTC hourly temporal burst baseline for timestamped edge lists.
+- [x] Pseudonymized node identifiers in findings.
+- [ ] Temporal graphs, community detection, and graph neural network research.
+- [ ] Cross-domain joins for chain, dependency, service, and agent graphs.
+
 ## Release gate
 
 A milestone is complete only when code exists, tests run, evidence is retained, limitations are documented, and the security review is recorded.

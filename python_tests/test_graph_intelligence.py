@@ -1,0 +1,234 @@
+import csv
+import json
+
+import pytest
+
+from aegischain.adapter import AdapterContext, AdapterStatus
+from aegischain.graph_intelligence import (
+    GraphInputError,
+    GraphIntelligenceAdapter,
+    _graph_features,
+    _read_edge_list,
+)
+
+
+def write_edges(path, rows):
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["source", "target"])
+        writer.writerows(rows)
+    return path
+
+
+def graph_manifest():
+    return {
+        "schema_version": "1.0",
+        "assessment_id": "graph-intelligence-test",
+        "authorization": {
+            "authorized": True,
+            "scope_description": "Owned local synthetic graph fixtures",
+        },
+        "targets": [{"kind": "repository", "path": "."}],
+        "modules": {"graph_intelligence": True},
+    }
+
+
+def test_graph_features_are_deterministic_and_count_weak_components():
+    edges = [
+        ("a", "b", 2),
+        ("a", "c", 3),
+        ("b", "c", 4),
+        ("c", "a", 5),
+        ("x", "y", 6),
+    ]
+    first = _graph_features(edges)
+    second = _graph_features(edges)
+    assert first == second
+    features, components = first
+    assert components == 2
+    assert features["a"][1] == 2
+    assert features["c"][0] == 2
+
+
+def test_edge_parser_counts_duplicate_edges_and_self_loops(tmp_path):
+    path = write_edges(tmp_path / "network.edges.csv", [
+        ["alice", "bob"],
+        ["alice", "bob"],
+        ["carol", "carol"],
+    ])
+    edges, duplicates, self_loops = _read_edge_list(path)
+    assert len(edges) == 3
+    assert duplicates == 1
+    assert self_loops == 1
+
+
+def test_edge_parser_rejects_missing_required_columns(tmp_path):
+    path = tmp_path / "invalid.edges.csv"
+    path.write_text("from,to\na,b\n", encoding="utf-8")
+    with pytest.raises(GraphInputError, match="source and target"):
+        _read_edge_list(path)
+
+
+def test_adapter_detects_hub_and_pseudonymizes_node_identifiers(tmp_path):
+    rows = [[ "hub", f"leaf-{index}" ] for index in range(24)]
+    for index in range(24):
+        rows.append([f"leaf-{index}", f"peer-{index}"])
+    write_edges(tmp_path / "network.edges.csv", rows)
+    context = AdapterContext.from_manifest(graph_manifest(), tmp_path)
+    result = GraphIntelligenceAdapter().execute(context)
+
+    assert result.status is AdapterStatus.COMPLETED
+    assert result.execution_metadata["nodes_analyzed"] == "49"
+    assert result.execution_metadata["edges_analyzed"] == "48"
+    assert any(item.rule_id == "GRAPH-HIGH-DEGREE-ANOMALY" for item in result.findings)
+    serialized = json.dumps([item.to_dict() for item in result.findings])
+    assert '"hub"' not in serialized
+    assert "sha256:" in serialized
+    assert all(item.verification == "unverified" for item in result.findings)
+
+
+def test_node_findings_have_distinct_stable_fingerprints(tmp_path):
+    rows = [[ "hub-a", f"a-{index}" ] for index in range(20)]
+    rows += [[ "hub-b", f"b-{index}" ] for index in range(18)]
+    rows += [[ f"leaf-{index}", f"peer-{index}" ] for index in range(20)]
+    path = write_edges(tmp_path / "two-hubs.edges.csv", rows)
+    edges, duplicates, loops = _read_edge_list(path)
+    from aegischain.graph_intelligence import analyze_graph
+
+    findings = analyze_graph(path, tmp_path, edges, duplicates, loops)
+    hub_findings = [item for item in findings if item.rule_id == "GRAPH-HIGH-DEGREE-ANOMALY"]
+    assert len(hub_findings) >= 2
+    assert len({item.fingerprint for item in hub_findings}) == len(hub_findings)
+
+
+def test_adapter_skips_when_no_edge_list_exists(tmp_path):
+    (tmp_path / "ordinary.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+    context = AdapterContext.from_manifest(graph_manifest(), tmp_path)
+    result = GraphIntelligenceAdapter().execute(context)
+    assert result.status is AdapterStatus.SKIPPED
+
+
+def test_adapter_reports_partial_for_malformed_edge_list(tmp_path):
+    (tmp_path / "broken.edges.csv").write_text("source,target\n,missing\n", encoding="utf-8")
+    context = AdapterContext.from_manifest(graph_manifest(), tmp_path)
+    result = GraphIntelligenceAdapter().execute(context)
+    assert result.status is AdapterStatus.PARTIAL
+    assert any("malformed" in item for item in result.limitations)
+
+
+
+def test_temporal_burst_detection_uses_utc_hourly_baseline_and_pseudonyms(tmp_path):
+    from aegischain.graph_intelligence import _temporal_burst_findings
+
+    path = tmp_path / "temporal.edges.csv"
+    rows = ["source,target,timestamp"]
+    for hour in (10, 11, 12):
+        rows.append(f"hot,baseline-{hour},2026-12-28T{hour:02d}:10:00+00:00")
+    for index in range(8):
+        rows.append(f"hot,recent-{index},2026-12-28T13:15:00+00:00")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+    findings = _temporal_burst_findings(path, tmp_path)
+    bursts = [item for item in findings if item.rule_id == "GRAPH-TEMPORAL-ACTIVITY-BURST"]
+    assert len(bursts) == 1
+    assert "latest_hour_edge_count=8" in bursts[0].evidence[0]
+    assert "node_sha256=" in bursts[0].evidence[0]
+    assert "hot" not in json.dumps(bursts[0].to_dict())
+    assert bursts[0].verification == "unverified"
+
+
+def test_temporal_analysis_ignores_files_without_timestamp_column(tmp_path):
+    from aegischain.graph_intelligence import _temporal_burst_findings
+
+    path = write_edges(tmp_path / "static.edges.csv", [["a", "b"], ["b", "c"]])
+    assert _temporal_burst_findings(path, tmp_path) == ()
+
+
+def test_temporal_analysis_rejects_timezone_naive_timestamps(tmp_path):
+    from aegischain.graph_intelligence import _temporal_burst_findings
+
+    path = tmp_path / "naive.edges.csv"
+    path.write_text(
+        "source,target,timestamp\na,b,2026-12-28T13:15:00\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(GraphInputError, match="timezone"):
+        _temporal_burst_findings(path, tmp_path)
+
+
+def test_temporal_analysis_rejects_malformed_timestamps(tmp_path):
+    from aegischain.graph_intelligence import _temporal_burst_findings
+
+    path = tmp_path / "bad-time.edges.csv"
+    path.write_text("source,target,timestamp\na,b,not-a-time\n", encoding="utf-8")
+    with pytest.raises(GraphInputError, match="invalid ISO-8601"):
+        _temporal_burst_findings(path, tmp_path)
+
+
+
+def test_temporal_analysis_enforces_node_cardinality_limit(tmp_path, monkeypatch):
+    import aegischain.graph_intelligence as graph_module
+
+    path = tmp_path / "too-many-nodes.edges.csv"
+    path.write_text(
+        "source,target,timestamp\n"
+        "node-a,node-b,2026-12-28T13:15:00+00:00\n"
+        "node-c,node-d,2026-12-28T13:15:00+00:00\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(graph_module, "MAX_GRAPH_NODES", 3)
+    with pytest.raises(GraphInputError, match="node limit"):
+        graph_module._temporal_burst_findings(path, tmp_path)
+
+
+
+def test_adapter_integrates_temporal_burst_findings(tmp_path):
+    path = tmp_path / "activity.edges.csv"
+    rows = ["source,target,timestamp"]
+    for hour in (10, 11, 12):
+        rows.append(f"hub,baseline-{hour},2026-12-28T{hour:02d}:10:00+00:00")
+    for index in range(8):
+        rows.append(f"hub,recent-{index},2026-12-28T13:15:00+00:00")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+    context = AdapterContext.from_manifest(graph_manifest(), tmp_path)
+    result = GraphIntelligenceAdapter().execute(context)
+
+    assert result.status is AdapterStatus.COMPLETED
+    assert any(item.rule_id == "GRAPH-TEMPORAL-ACTIVITY-BURST" for item in result.findings)
+    assert result.execution_metadata["temporal_analysis"] == "utc_hourly_robust_baseline"
+
+
+def test_adapter_marks_partial_when_temporal_timestamps_are_invalid(tmp_path):
+    path = tmp_path / "bad-temporal.edges.csv"
+    path.write_text(
+        "source,target,timestamp\nhub,peer,not-a-time\n",
+        encoding="utf-8",
+    )
+    context = AdapterContext.from_manifest(graph_manifest(), tmp_path)
+    result = GraphIntelligenceAdapter().execute(context)
+
+    assert result.status is AdapterStatus.PARTIAL
+    assert any("malformed" in item for item in result.limitations)
+
+
+def test_edge_list_reader_rejects_symlinked_parent_when_workspace_is_supplied(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "linked.edges.csv").write_text("source,target\na,b\n", encoding="utf-8")
+    (root / "alias").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(GraphInputError, match="cannot be read"):
+        _read_edge_list(root / "alias" / "linked.edges.csv", workspace_root=root)
+
+
+def test_edge_list_reader_rejects_symlinked_file_when_workspace_is_supplied(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    outside = tmp_path / "outside.edges.csv"
+    outside.write_text("source,target\na,b\n", encoding="utf-8")
+    link = root / "linked.edges.csv"
+    link.symlink_to(outside)
+    with pytest.raises(GraphInputError, match="cannot be read"):
+        _read_edge_list(link, workspace_root=root)

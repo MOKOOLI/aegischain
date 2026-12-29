@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "assessment_id": "local-temporal-graph-review",
+  "authorization": {
+    "authorized": true,
+    "scope_description": "Locally owned synthetic temporal graph edge list"
+  },
+  "targets": [
+    {"kind": "repository", "path": "examples/datasets/synthetic-temporal-network.edges.csv"}
+  ],
+  "modules": {
+    "graph_intelligence": true
+  }
+}

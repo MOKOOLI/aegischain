@@ -1,0 +1,19 @@
+{
+  "chain_id": 1,
+  "provider_label": "synthetic-local-fixture",
+  "required_confirmations": 1,
+  "headers": [
+    {
+      "number": 100,
+      "hash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "parent_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "timestamp": 1700000000
+    },
+    {
+      "number": 101,
+      "hash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "parent_hash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "timestamp": 1700000012
+    }
+  ]
+}
