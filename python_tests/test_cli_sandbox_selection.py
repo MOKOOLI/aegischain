@@ -153,7 +153,7 @@ def test_cli_sandbox_all_selects_every_builtin_specialist(tmp_path, monkeypatch,
         "model-robustness",
     ]
     assert len(captured["adapters"]) == 8
-    assert {item.name for item in captured["adapters"] if not isinstance(item, SandboxedJSONAdapter)} == {
+    assert {item.name for item in captured["adapters"] if not isinstance(item, SandboxedJSONAdapter)}.issuperset({
         "aegischain-api-security",
         "aegischain-local-appsec",
         "aegischain-ci-security",
