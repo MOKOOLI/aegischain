@@ -65,7 +65,8 @@ The Python SBOM job is validated on the default branch. A separate native proven
 - [ ] SBOM generated from the exact candidate environment.
 - [ ] Runtime, optional, and build dependencies classified.
 - [ ] Foundry and compiler provenance recorded.
-- [x] Native OS package inventory and informational CI-runner Trivy report retained and explicitly distinguished from deployment-OS coverage.\n- [x] Scoped Foundry toolchain/submodule CycloneDX inventory retained; composition remains incomplete until all Solidity imports and vendored dependencies are resolved.
+- [x] Native OS package inventory and informational CI-runner Trivy report retained and explicitly distinguished from deployment-OS coverage.
+- [x] Scoped Foundry toolchain/submodule CycloneDX inventory retained; composition remains incomplete until all Solidity imports and vendored dependencies are resolved.
 - [ ] Complete Solidity/Foundry/solc advisory coverage and scan supported deployment OS targets; keep the incomplete Foundry inventory from being mistaken for complete dependency coverage.
 - [ ] Advisory scan completed with timestamped database/version metadata.
 - [ ] Every actionable advisory triaged.
