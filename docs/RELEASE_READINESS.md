@@ -4,6 +4,7 @@ This checklist is a release gate, not a statement that AegisChain is production-
 
 ## 1. Source and build integrity
 - [ ] Record the exact commit SHA, tag, Python version, Foundry version, Slither version, and dependency lock / resolved package versions.
+- [ ] Build wheel and source distribution; validate metadata; install the wheel in a clean environment; smoke-test the installed CLI; retain checksums and build provenance.
 - [ ] Confirm the release tree is clean and the tag points to the reviewed commit.
 - [ ] Review all dependency changes and pin optional ML / cryptographic extras.
 - [ ] Generate and review an SBOM; document licenses and known advisories.
