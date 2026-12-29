@@ -2,6 +2,8 @@
 
 ## Automated native provenance snapshot
 
+The downloaded `native-provenance-evidence` artifact can be checked locally with `python scripts/validate_evidence_bundle.py ./native-provenance`. The verifier rejects missing, altered, duplicate, unlisted, traversal, and symlink entries; it does not authenticate the artifact publisher or prove the underlying scan is complete.
+
 The `Native OS and Foundry provenance inventory` job in `.github/workflows/security-ci.yml` records, for the exact CI commit:
 
 - Ubuntu image identity and OS release metadata.
