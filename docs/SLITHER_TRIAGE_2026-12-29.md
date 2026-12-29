@@ -2,7 +2,7 @@
 
 ## Scope and method
 
-This document records a source-level first-pass review of the 17 Slither results from CI run [52430775908](https://github.com/MOKOOLI/aegischain/actions/runs/52430233386), source commit `a4cbe464a46f5c1f8b8dac4e723681d38fb8ef85`.
+This document records a source-level first-pass review of the 17 Slither results from CI run [52430775908](https://github.com/MOKOOLI/aegischain/actions/runs/52430775908), source commit `a4cbe464a46f5c1f8b8dac4e723681d38fb8ef85`.
 
 The JSON artifact was inspected and findings were matched to the Solidity source. This is not a formal audit, exploitability assessment, or substitute for independent reproduction. The repository deliberately contains vulnerable local fixtures; those findings are expected demonstrations and must never be deployed.
 
