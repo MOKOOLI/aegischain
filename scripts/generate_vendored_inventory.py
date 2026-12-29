@@ -154,7 +154,21 @@ def inventory_roots(workspace_root: str | Path, roots: list[str]) -> dict:
     if not workspace.is_dir():
         raise InventoryError("workspace root must be a directory")
     root_records, package_records, unsupported, declarations = [], [], [], []
+    manifests_to_process = []
     total_files = total_bytes = 0
+    for filename in sorted(SUPPORTED_LOCKFILES | UNSUPPORTED_LOCKFILES | DECLARATION_MANIFESTS):
+        path = workspace / filename
+        if not path.exists():
+            continue
+        if path.is_symlink():
+            raise InventoryError(f"symlinked workspace manifest: {filename}")
+        try:
+            info = path.stat(follow_symlinks=False)
+            if not stat.S_ISREG(info.st_mode):
+                raise InventoryError(f"workspace manifest is not a regular file: {filename}")
+        except OSError:
+            raise InventoryError(f"cannot inspect workspace manifest: {filename}") from None
+        manifests_to_process.append((path, path.relative_to(workspace).as_posix(), filename))
     for raw_root in sorted(set(roots)):
         relative_root = Path(raw_root)
         if relative_root.is_absolute() or relative_root == Path(".") or not raw_root.strip() or ".." in relative_root.parts:
@@ -173,7 +187,6 @@ def inventory_roots(workspace_root: str | Path, roots: list[str]) -> dict:
             raise InventoryError(f"vendored root is not a directory inside workspace: {raw_root}")
 
         file_entries = []
-        manifests = []
         root_bytes = 0
         def walk_error(error):
             raise InventoryError(f"cannot traverse vendored root: {error.filename}") from None
@@ -215,7 +228,7 @@ def inventory_roots(workspace_root: str | Path, roots: list[str]) -> dict:
                     if total_bytes + root_bytes > MAX_TOTAL_BYTES:
                         raise InventoryError("vendored inventory exceeds byte limit")
                     if filename in SUPPORTED_LOCKFILES or filename in UNSUPPORTED_LOCKFILES or filename in DECLARATION_MANIFESTS:
-                        manifests.append((path, file_relative, filename))
+                        manifests_to_process.append((path, file_relative, filename))
                 except OSError:
                     raise InventoryError(f"cannot inventory vendored file: {path.relative_to(workspace)}") from None
 
@@ -234,26 +247,42 @@ def inventory_roots(workspace_root: str | Path, roots: list[str]) -> dict:
             "tree_sha256": tree_hash.hexdigest(),
         })
 
-        for manifest_path, manifest_relative, filename in manifests:
-            if filename in UNSUPPORTED_LOCKFILES:
-                unsupported.append({"path": manifest_relative, "format": filename})
-                continue
-            if filename in {"package-lock.json", "npm-shrinkwrap.json"}:
-                package_records.extend(_npm_components(manifest_path, manifest_relative))
-            elif filename == "Cargo.lock":
-                package_records.extend(_cargo_components(manifest_path, manifest_relative))
-            elif filename == "foundry.lock":
-                package_records.extend(_foundry_components(manifest_path, manifest_relative))
-            elif filename in DECLARATION_MANIFESTS:
-                declarations.append({"path": manifest_relative, "format": filename})
+    for manifest_path, manifest_relative, filename in sorted(manifests_to_process, key=lambda item: item[1]):
+        manifest_digest = hashlib.sha256(_read_manifest(manifest_path)).hexdigest()
+        if filename in UNSUPPORTED_LOCKFILES:
+            unsupported.append({"path": manifest_relative, "format": filename, "sha256": manifest_digest})
+            continue
+        if filename in {"package-lock.json", "npm-shrinkwrap.json"}:
+            parsed_packages = _npm_components(manifest_path, manifest_relative)
+        elif filename == "Cargo.lock":
+            parsed_packages = _cargo_components(manifest_path, manifest_relative)
+        elif filename == "foundry.lock":
+            parsed_packages = _foundry_components(manifest_path, manifest_relative)
+        else:
+            parsed_packages = []
+        for package in parsed_packages:
+            package["manifest_sha256"] = manifest_digest
+        package_records.extend(parsed_packages)
+        if filename in DECLARATION_MANIFESTS:
+            declarations.append({"path": manifest_relative, "format": filename, "sha256": manifest_digest})
 
     unique = {}
     for item in package_records:
         key = item["purl"]
         previous = unique.get(key)
-        if previous and previous != item:
-            raise InventoryError(f"conflicting lockfile identity for {key}")
-        unique[key] = item
+        identity_fields = ("ecosystem", "name", "version", "purl", "source", "checksum", "commit", "revision")
+        if previous:
+            if any(previous.get(field) != item.get(field) for field in identity_fields):
+                raise InventoryError(f"conflicting lockfile identity for {key}")
+            previous.setdefault("manifest_paths", [previous.pop("manifest")])
+            previous.setdefault("manifest_hashes", [previous.pop("manifest_sha256")])
+            previous["manifest_paths"].append(item["manifest"])
+            previous["manifest_hashes"].append(item["manifest_sha256"])
+        else:
+            record = dict(item)
+            record["manifest_paths"] = [record.pop("manifest")]
+            record["manifest_hashes"] = [record.pop("manifest_sha256")]
+            unique[key] = record
     packages = [unique[key] for key in sorted(unique)]
     return {
         "roots": root_records,
@@ -301,7 +330,8 @@ def build_bom(*, source_commit: str, workspace_root: str | Path, roots: list[str
             "purl": item["purl"],
             "properties": [
                 {"name": "aegischain:lockfile:ecosystem", "value": item["ecosystem"]},
-                {"name": "aegischain:lockfile:path", "value": item["manifest"]},
+                {"name": "aegischain:lockfile:paths", "value": ",".join(item["manifest_paths"])},
+                {"name": "aegischain:lockfile:sha256", "value": ",".join(item["manifest_hashes"])},
             ],
         }
         if item.get("source"):
