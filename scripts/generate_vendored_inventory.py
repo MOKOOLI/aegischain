@@ -157,7 +157,7 @@ def inventory_roots(workspace_root: str | Path, roots: list[str]) -> dict:
     total_files = total_bytes = 0
     for raw_root in sorted(set(roots)):
         relative_root = Path(raw_root)
-        if relative_root.is_absolute() or not raw_root.strip() or ".." in relative_root.parts:
+        if relative_root.is_absolute() or relative_root == Path(".") or not raw_root.strip() or ".." in relative_root.parts:
             raise InventoryError("vendored root must be a safe workspace-relative path")
         candidate = workspace / relative_root
         current = workspace
