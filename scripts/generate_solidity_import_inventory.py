@@ -175,7 +175,7 @@ def validate_external_import_policy(
             continue
         approval = matches[0]
         required = (
-            "package_name", "package_version", "owner", "approval_reference",
+            "approval_status", "package_name", "package_version", "owner", "approval_reference",
             "reviewed_at_utc", "expires_at_utc", "advisory_review_outcome",
             "advisory_review_evidence",
         )
@@ -185,6 +185,12 @@ def validate_external_import_policy(
                 "specifier": specifier,
                 "reason": "approval_missing_fields:" + ",".join(missing),
             })
+            continue
+        if approval["approval_status"] != "approved":
+            violations.append({"specifier": specifier, "reason": "approval_not_approved"})
+            continue
+        if approval["package_version"].lower() in {"unknown", "latest", "*"}:
+            violations.append({"specifier": specifier, "reason": "package_version_not_pinned"})
             continue
         if approval["advisory_review_outcome"] not in {"no_known_findings", "findings_triaged"}:
             violations.append({"specifier": specifier, "reason": "advisory_review_not_complete"})
@@ -265,7 +271,7 @@ def build_inventory(
         counts[item["resolution"]] = counts.get(item["resolution"], 0) + 1
     unresolved_local = [item for item in all_imports if item["resolution"] == "unresolved_local"]
     unresolved_external = [item for item in all_imports if item["resolution"] == "unresolved_external"]
-    policy = import_policy or {"schema_version": "1.0", "default_action": "deny", "approved_external_imports": []}
+    policy = import_policy if import_policy is not None else {"schema_version": "1.0", "default_action": "deny", "approved_external_imports": []}
     policy_violations = validate_external_import_policy(unresolved_external, policy)
     return {
         "schema_version": "1.0",
