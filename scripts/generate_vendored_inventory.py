@@ -26,6 +26,7 @@ MAX_TOTAL_BYTES = 500_000_000
 MAX_MANIFEST_BYTES = 10_000_000
 SUPPORTED_LOCKFILES = {"package-lock.json", "npm-shrinkwrap.json", "Cargo.lock", "foundry.lock"}
 UNSUPPORTED_LOCKFILES = {"pnpm-lock.yaml", "yarn.lock", "poetry.lock", "Pipfile.lock", "uv.lock"}
+DECLARATION_MANIFESTS = {"package.json", "Cargo.toml"}
 
 
 class InventoryError(ValueError):
@@ -152,7 +153,7 @@ def inventory_roots(workspace_root: str | Path, roots: list[str]) -> dict:
     workspace = Path(workspace_root).resolve(strict=True)
     if not workspace.is_dir():
         raise InventoryError("workspace root must be a directory")
-    root_records, package_records, unsupported = [], [], []
+    root_records, package_records, unsupported, declarations = [], [], [], []
     total_files = total_bytes = 0
     for raw_root in sorted(set(roots)):
         relative_root = Path(raw_root)
@@ -174,7 +175,10 @@ def inventory_roots(workspace_root: str | Path, roots: list[str]) -> dict:
         file_entries = []
         manifests = []
         root_bytes = 0
-        for directory, dirnames, filenames in os.walk(resolved, topdown=True, followlinks=False):
+        def walk_error(error):
+            raise InventoryError(f"cannot traverse vendored root: {error.filename}") from None
+
+        for directory, dirnames, filenames in os.walk(resolved, topdown=True, followlinks=False, onerror=walk_error):
             dirnames.sort()
             filenames.sort()
             if ".git" in dirnames:
@@ -210,7 +214,7 @@ def inventory_roots(workspace_root: str | Path, roots: list[str]) -> dict:
                         raise InventoryError("vendored inventory exceeds file-count limit")
                     if total_bytes + root_bytes > MAX_TOTAL_BYTES:
                         raise InventoryError("vendored inventory exceeds byte limit")
-                    if filename in SUPPORTED_LOCKFILES or filename in UNSUPPORTED_LOCKFILES:
+                    if filename in SUPPORTED_LOCKFILES or filename in UNSUPPORTED_LOCKFILES or filename in DECLARATION_MANIFESTS:
                         manifests.append((path, file_relative, filename))
                 except OSError:
                     raise InventoryError(f"cannot inventory vendored file: {path.relative_to(workspace)}") from None
@@ -240,6 +244,8 @@ def inventory_roots(workspace_root: str | Path, roots: list[str]) -> dict:
                 package_records.extend(_cargo_components(manifest_path, manifest_relative))
             elif filename == "foundry.lock":
                 package_records.extend(_foundry_components(manifest_path, manifest_relative))
+            elif filename in DECLARATION_MANIFESTS:
+                declarations.append({"path": manifest_relative, "format": filename})
 
     unique = {}
     for item in package_records:
@@ -253,6 +259,7 @@ def inventory_roots(workspace_root: str | Path, roots: list[str]) -> dict:
         "roots": root_records,
         "packages": packages,
         "unsupported_lockfiles": sorted(unsupported, key=lambda item: item["path"]),
+        "declaration_manifests": sorted(declarations, key=lambda item: item["path"]),
         "file_count": total_files,
         "total_bytes": total_bytes,
         "composition": "incomplete" if unsupported else "incomplete",
@@ -315,12 +322,15 @@ def build_bom(*, source_commit: str, workspace_root: str | Path, roots: list[str
         {"name": "aegischain:vendored:total-bytes", "value": str(inventory["total_bytes"])},
         {"name": "aegischain:vendored:exact-package-count", "value": str(len(inventory["packages"]))},
         {"name": "aegischain:vendored:unsupported-lockfile-count", "value": str(len(inventory["unsupported_lockfiles"]))},
+        {"name": "aegischain:vendored:declaration-manifest-count", "value": str(len(inventory["declaration_manifests"]))},
         {"name": "aegischain:advisory-status", "value": "not_scanned"},
     ]
     for index, root in enumerate(inventory["roots"]):
         properties.append({"name": f"aegischain:vendored:root:{index}", "value": f"{root['path']}:{root['status']}"})
     for index, lockfile in enumerate(inventory["unsupported_lockfiles"]):
         properties.append({"name": f"aegischain:vendored:unsupported-lockfile:{index}", "value": f"{lockfile['path']}:{lockfile['format']}"})
+    for index, manifest in enumerate(inventory["declaration_manifests"]):
+        properties.append({"name": f"aegischain:vendored:declaration-manifest:{index}", "value": f"{manifest['path']}:{manifest['format']}"})
     return {
         "bomFormat": "CycloneDX",
         "specVersion": "1.6",
@@ -368,6 +378,7 @@ def main() -> int:
         "vendored_files": props["aegischain:vendored:file-count"],
         "exact_packages": props["aegischain:vendored:exact-package-count"],
         "unsupported_lockfiles": props["aegischain:vendored:unsupported-lockfile-count"],
+        "declaration_manifests": props["aegischain:vendored:declaration-manifest-count"],
         "advisory_status": "not_scanned",
         "composition": "incomplete",
     }, sort_keys=True))
