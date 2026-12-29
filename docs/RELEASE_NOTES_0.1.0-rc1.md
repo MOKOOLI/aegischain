@@ -1,7 +1,7 @@
 # AegisChain 0.1.0-rc1 — Release Candidate Notes
 
 **Status:** Candidate documentation only; this is not a published release or a production-readiness declaration.  
-**Candidate source commit:** `ba0cdafc5c9e813ef30d5fc6ddb958e8cb31303b`  
+**Candidate source commit:** `a4cbe464a46f5c1f8b8dac4e723681d38fb8ef85`  
 **Validation date:** 2026-12-29
 
 ## What is included
@@ -21,15 +21,15 @@ The candidate commit completed the repository's required GitHub Actions workflow
 
 - Python test suite: **364 passed**.
 - Foundry: **19 passed, 0 failed, 0 skipped** across 3 suites.
-- Bubblewrap adapter integration: **5 passed**.
+- Bubblewrap adapter integration: **5 passed**. The hosted runner denied namespace creation in all four specialist execution checks; those checks verified the expected fail-closed behavior, not a successful isolated execution.
 - Repository hygiene: passed, including immutable action-reference and secret-like-file checks.
-- Slither: analyzed **14 contracts with 102 detectors** and reported **17 result(s)**. These are analyzer results, not 17 confirmed vulnerabilities; each result requires triage and independent verification. The CI artifact is retained as `slither-evidence` (artifact ID `18105683031`).
+- Slither: analyzed **14 contracts with 102 detectors** and reported **17 result(s)**. These are analyzer results, not 17 confirmed vulnerabilities; all 17 have a documented first-pass source-level disposition, and any external-target candidate still requires independent verification. The CI artifact is retained as `slither-evidence` (artifact ID `18107450382`).
 
-Full workflow evidence: [GitHub Actions run 52430233386](https://github.com/MOKOOLI/aegischain/actions/runs/52430233386).
+Full workflow evidence: [GitHub Actions run 52430775908](https://github.com/MOKOOLI/aegischain/actions/runs/52430775908).
 
 ## Known limitations and release blockers
 
-- A successful Bubblewrap execution on a separately supported Linux host has not yet been independently demonstrated in the retained release evidence. CI integration passing does not establish a VM or kernel-integrity guarantee.
+- A successful Bubblewrap execution on a separately supported Linux host has not yet been independently demonstrated in the retained release evidence. The latest hosted CI runner denied namespace creation, and the integration tests confirmed fail-closed behavior only. CI integration passing does not establish a VM or kernel-integrity guarantee.
 - In-process adapters remain trusted code and are not isolated by the orchestrator.
 - A source-level first-pass triage of all 17 raw results is recorded in [Slither triage](SLITHER_TRIAGE_2026-12-29.md). This is not a formal audit or independent exploitability verification.
 - No production identity provider, production approval service, production RAG provider, or hosted model integration is bundled.
