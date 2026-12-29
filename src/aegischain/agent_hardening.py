@@ -13,8 +13,8 @@ import re
 from typing import Any, Mapping, Protocol
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
-_ACTIVE_MARKUP = re.compile(r"<\\s*(?:script|iframe|object|embed|svg|math)\\b|javascript\\s*:|\\bon[a-z]{2,}\\s*=", re.IGNORECASE)
-_CONTROL = re.compile(r"[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]")
+_ACTIVE_MARKUP = re.compile(r"<\s*(?:script|iframe|object|embed|svg|math)\b|javascript\s*:|\bon[a-z]{2,}\s*=", re.IGNORECASE)
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
 @dataclass(frozen=True, slots=True)
