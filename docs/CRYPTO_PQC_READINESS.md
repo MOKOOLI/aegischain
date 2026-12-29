@@ -28,6 +28,10 @@ These standards are reference points for an assessment and migration plan, not a
 7. Track migration status independently from vulnerability severity: `not_assessed`, `planned`, `pilot`, `deployed`, or `exception`.
 8. Record an owner, evidence, approval, and review/expiry date for exceptions.
 
+## Evidence-gated migration workbook
+
+A machine-readable template is available at [examples/pqc-migration-workbook.json](../examples/pqc-migration-workbook.json), with the operational [PQC migration playbook](PQC_MIGRATION_PLAYBOOK.md). It records a seven-step evidence-gated workflow, NIST role mapping, compatibility and data-lifetime fields, human approval, and time-bounded exceptions. The template defaults both migration status and severity to `not_assessed`; it does not claim that any particular system is deployed, migrated, or vulnerable.
+
 ## Limitations
 
 This release does not parse certificates or private keys, inspect binaries, resolve dependencies, inspect live TLS handshakes, determine actual runtime use, implement cryptographic primitives, or recommend a replacement. No secrets or key material are read intentionally. Text heuristics may miss indirect library/provider use and may produce false positives.

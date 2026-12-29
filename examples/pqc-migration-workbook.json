@@ -1,0 +1,109 @@
+{
+  "schema_version": "1.0",
+  "document_type": "cryptographic_migration_workbook",
+  "purpose": "Track cryptographic migration readiness independently from vulnerability severity.",
+  "status_values": [
+    "not_assessed",
+    "planned",
+    "pilot",
+    "deployed",
+    "exception"
+  ],
+  "standards": [
+    {
+      "id": "NIST-FIPS-203",
+      "name": "ML-KEM",
+      "role": "key_encapsulation",
+      "decision_note": "Use as a standardized key-establishment reference; assess protocol and peer compatibility."
+    },
+    {
+      "id": "NIST-FIPS-204",
+      "name": "ML-DSA",
+      "role": "digital_signature",
+      "decision_note": "Use as a standardized signature reference; assess signature size, verification cost, and ecosystem support."
+    },
+    {
+      "id": "NIST-FIPS-205",
+      "name": "SLH-DSA",
+      "role": "digital_signature",
+      "decision_note": "Use as a standardized stateless hash-based signature reference; assess signature size and operational constraints."
+    },
+    {
+      "id": "NIST-IR-8547",
+      "name": "Transition to Post-Quantum Cryptography Standards",
+      "role": "migration_transition_guidance",
+      "decision_note": "Use for transition planning and inventory prioritization; do not treat as an algorithm implementation."
+    }
+  ],
+  "assessment_fields": {
+    "component": null,
+    "owner": null,
+    "target_commit": null,
+    "source_evidence": [],
+    "algorithm_or_protocol": null,
+    "cryptographic_role": null,
+    "key_or_parameter_size": null,
+    "library_provider_and_version": null,
+    "peer_and_interoperability_constraints": [],
+    "data_confidentiality_lifetime": null,
+    "hardware_hsm_or_platform_constraints": [],
+    "migration_status": "not_assessed",
+    "severity": "not_assessed",
+    "decision_rationale": null,
+    "approval_reference": null,
+    "exception_expiry_utc": null,
+    "last_reviewed_utc": null
+  },
+  "workflow": [
+    {
+      "id": "PQC-01",
+      "name": "Validate the inventory signal",
+      "required_evidence": ["source path and line", "target commit", "component owner"],
+      "exit_condition": "Actual cryptographic role is confirmed or the text match is marked false positive."
+    },
+    {
+      "id": "PQC-02",
+      "name": "Map protocol and algorithm role",
+      "required_evidence": ["key establishment or signature role", "protocol version", "negotiated algorithms when observable"],
+      "exit_condition": "The assessment distinguishes algorithm reference from active runtime use."
+    },
+    {
+      "id": "PQC-03",
+      "name": "Assess data exposure and lifetime",
+      "required_evidence": ["data confidentiality lifetime", "capture-now-decrypt-later relevance", "threat assumptions"],
+      "exit_condition": "Priority is justified by data lifetime and exposure, not by an inventory token alone."
+    },
+    {
+      "id": "PQC-04",
+      "name": "Assess implementation and ecosystem constraints",
+      "required_evidence": ["library/provider version", "peer support", "certificate or protocol constraints", "hardware and performance limits"],
+      "exit_condition": "Compatibility risks and operational dependencies are documented."
+    },
+    {
+      "id": "PQC-05",
+      "name": "Select a standards-aligned transition design",
+      "required_evidence": ["applicable NIST reference", "hybrid or staged transition rationale where relevant", "threat and compatibility review"],
+      "exit_condition": "No replacement is selected solely from a source-text match."
+    },
+    {
+      "id": "PQC-06",
+      "name": "Pilot and test interoperability",
+      "required_evidence": ["non-production test results", "interoperability matrix", "performance measurements", "rollback plan"],
+      "exit_condition": "The pilot is reproducible and has an approved rollback path."
+    },
+    {
+      "id": "PQC-07",
+      "name": "Approve deployment or exception",
+      "required_evidence": ["human approval reference", "deployment evidence or exception rationale", "owner", "review date"],
+      "exit_condition": "Status is set to deployed or exception only with retained evidence."
+    }
+  ],
+  "safety_rules": [
+    "Do not enter private keys, seed phrases, passwords, or secret key material.",
+    "Do not infer runtime cryptographic use from a text match alone.",
+    "Do not equate migration status with vulnerability severity.",
+    "Do not recommend drop-in replacements without compatibility and threat analysis.",
+    "Do not implement custom cryptographic primitives.",
+    "Keep exception owners and expiry dates explicit."
+  ]
+}
