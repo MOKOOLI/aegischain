@@ -88,7 +88,7 @@ def verify_bundle(directory: str | Path, *, reject_unlisted: bool = True) -> dic
         for path in root.rglob("*"):
             if path.is_symlink():
                 raise EvidenceValidationError(f"symlink is not allowed in evidence bundle: {path.relative_to(root)}")
-            if path.is_file() and path.name != MANIFEST_NAME:
+            if path.is_file() and path.relative_to(root).as_posix() != MANIFEST_NAME:
                 discovered.add(path.relative_to(root).as_posix())
         unlisted = sorted(discovered - set(entries))
         if unlisted:
