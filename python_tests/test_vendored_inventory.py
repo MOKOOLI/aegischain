@@ -96,6 +96,11 @@ class VendoredInventoryTests(unittest.TestCase):
         self.assertEqual(props["aegischain:advisory-status"], "not_scanned")
         self.assertEqual(props["aegischain:vendored:exact-package-count"], "0")
 
+    def test_rejects_workspace_root_as_vendor_root(self):
+        with TemporaryDirectory() as workspace:
+            with self.assertRaises(InventoryError):
+                inventory_roots(workspace, ["."])
+
     def test_rejects_parent_traversal_root(self):
         with TemporaryDirectory() as workspace:
             with self.assertRaises(InventoryError):
