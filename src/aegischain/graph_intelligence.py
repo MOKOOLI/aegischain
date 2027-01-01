@@ -216,6 +216,63 @@ def _community_structure(
     )
     return len(communities), modularity, merged_edges
 
+def _articulation_points(edges: list[tuple[str, str, int]]) -> tuple[str, ...]:
+    """Return cut vertices in the weakly-undirected projection using iterative Tarjan DFS.
+
+    Iteration avoids recursion-depth failures on long, bounded input paths.
+    Parallel edges are collapsed by adjacency sets; self-loops do not affect cuts.
+    """
+    nodes = sorted({node for source, target, _ in edges for node in (source, target)})
+    adjacency: dict[str, set[str]] = {node: set() for node in nodes}
+    for source, target, _ in edges:
+        if source != target:
+            adjacency[source].add(target)
+            adjacency[target].add(source)
+
+    discovery: dict[str, int] = {}
+    low: dict[str, int] = {}
+    parent: dict[str, str | None] = {}
+    child_count: dict[str, int] = {node: 0 for node in nodes}
+    points: set[str] = set()
+    clock = 0
+
+    for root in nodes:
+        if root in discovery:
+            continue
+        parent[root] = None
+        discovery[root] = low[root] = clock
+        clock += 1
+        stack = [(root, iter(sorted(adjacency[root])))]
+
+        while stack:
+            node, neighbors = stack[-1]
+            try:
+                neighbor = next(neighbors)
+            except StopIteration:
+                stack.pop()
+                ancestor = parent[node]
+                if ancestor is None:
+                    if child_count[node] > 1:
+                        points.add(node)
+                else:
+                    low[ancestor] = min(low[ancestor], low[node])
+                    if parent[ancestor] is not None and low[node] >= discovery[ancestor]:
+                        points.add(ancestor)
+                continue
+
+            if neighbor == node:
+                continue
+            if neighbor not in discovery:
+                parent[neighbor] = node
+                child_count[node] += 1
+                discovery[neighbor] = low[neighbor] = clock
+                clock += 1
+                stack.append((neighbor, iter(sorted(adjacency[neighbor]))))
+            elif neighbor != parent[node]:
+                low[node] = min(low[node], discovery[neighbor])
+
+    return tuple(sorted(points))
+
 def _robust_feature_scores(values: list[float]) -> list[float]:
     median = statistics.median(values)
     deviations = [abs(value - median) for value in values]
@@ -406,6 +463,25 @@ def analyze_graph(
                 f"jaccard_threshold={COMMUNITY_OVERLAP_THRESHOLD:.2f}."
             ),
             remediation="Validate entity resolution and expected network structure; review community boundaries with domain context before using them in risk decisions.",
+        ))
+
+    articulation_points = _articulation_points(edges)
+    for node in articulation_points:
+        findings.append(_finding(
+            path=relative,
+            row=None,
+            node=node,
+            rule_id="GRAPH-ARTICULATION-POINT",
+            title="Potential graph bridge node",
+            description="Removing this node disconnects part of the supplied weakly connected graph. This is a structural dependency signal, not evidence of malicious activity or a security vulnerability.",
+            severity="informational",
+            confidence="low",
+            evidence=(
+                f"node_sha256={_node_fingerprint(node)}; "
+                f"articulation_points={len(articulation_points)}; "
+                "method=iterative_tarjan; projection=weakly_undirected."
+            ),
+            remediation="Validate graph directionality, entity resolution, and expected topology; review critical dependencies and redundancy with domain owners before making resilience decisions.",
         ))
 
     return tuple(findings[:MAX_FINDINGS_PER_DATASET])
