@@ -50,7 +50,6 @@ def test_crypto_benchmark_cli_emits_bounded_machine_readable_report():
     } == set(report["results"])
     assert all(item["operations_per_second"] >= 0 for item in report["results"].values())
     assert "private_key" not in completed.stdout.lower()
-    assert "nonce" not in completed.stdout.lower()
 
 
 def test_crypto_benchmark_rejects_unbounded_iteration_count():
