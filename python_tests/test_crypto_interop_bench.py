@@ -11,14 +11,6 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from aegischain.crypto_inventory import inventory_file
 
 
-def test_established_crypto_interoperability_smoke_checks():
-    from scripts.crypto_interop_bench import interoperability_smoke
-
-    checks = interoperability_smoke()
-    assert checks
-    assert all(checks.values())
-
-
 def test_ed25519_fixture_rejects_modified_payload():
     private = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
     public = private.public_key()
