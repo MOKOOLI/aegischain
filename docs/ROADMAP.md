@@ -62,7 +62,7 @@ No live cloud scanning, unauthorized DAST, or credential collection is enabled.
 - [x] Initial source-level lexical cryptographic inventory.
 - [x] Emit separate machine-readable, evidence-linked signals for public-key algorithms/key agreement, protocols, libraries/providers, and symmetric/hash/KDF primitives.
 - [x] Map migration readiness to NIST PQC standards and identify compatibility blockers with the evidence-gated workbook and seven-step human-review playbook.
-- [ ] Add interoperability and performance harnesses using established cryptographic libraries.
+- [x] Add an opt-in local interoperability/performance smoke harness for Ed25519, X25519, and AES-256-GCM using the established cryptography library; timings are informational only.
 - [x] Project rule: do not implement custom cryptographic primitives; use established libraries and standards.
 
 ## 7. Data science and machine learning
