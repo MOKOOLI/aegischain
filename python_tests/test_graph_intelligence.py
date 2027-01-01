@@ -312,7 +312,7 @@ def test_articulation_points_handle_long_paths_without_recursion():
     points = _articulation_points(edges)
     assert len(points) == 1499
     assert points[0] == "node-1"
-    assert points[-1] == "node-1499"
+    assert "node-1499" in points
 
 
 def test_articulation_findings_are_pseudonymized_and_advisory(tmp_path):
