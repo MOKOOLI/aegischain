@@ -336,3 +336,78 @@ def test_articulation_findings_are_pseudonymized_and_advisory(tmp_path):
     assert all(item.confidence == "low" for item in bridge_findings)
     assert all(item.verification == "unverified" for item in bridge_findings)
     assert all("weakly_undirected" in item.evidence[0] for item in bridge_findings)
+
+
+def test_temporal_neighbor_churn_detects_new_counterparties_and_pseudonymizes(tmp_path):
+    from aegischain.graph_intelligence import _temporal_neighbor_churn_findings
+
+    path = tmp_path / "churn.edges.csv"
+    rows = ["source,target,timestamp"]
+    for hour in (10, 11, 12):
+        for index in range(4):
+            rows.append(
+                f"hub,baseline-{index},2026-12-28T{hour:02d}:10:00+00:00"
+            )
+    for index in range(8):
+        rows.append(f"hub,new-{index},2026-12-28T13:15:00+00:00")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+    findings = _temporal_neighbor_churn_findings(path, tmp_path)
+    churn = [item for item in findings if item.rule_id == "GRAPH-TEMPORAL-NEIGHBOR-CHURN"]
+    assert len(churn) == 1
+    assert "baseline_distinct_neighbors=4" in churn[0].evidence[0]
+    assert "latest_distinct_neighbors=8" in churn[0].evidence[0]
+    assert "novel_neighbor_ratio=1.0000" in churn[0].evidence[0]
+    assert "hub" not in json.dumps(churn[0].to_dict())
+    assert churn[0].severity == "medium"
+    assert churn[0].confidence == "low"
+    assert churn[0].verification == "unverified"
+
+
+def test_temporal_neighbor_churn_ignores_stable_neighborhoods(tmp_path):
+    from aegischain.graph_intelligence import _temporal_neighbor_churn_findings
+
+    path = tmp_path / "stable.edges.csv"
+    rows = ["source,target,timestamp"]
+    for hour in (10, 11, 12, 13):
+        for index in range(5):
+            rows.append(f"hub,peer-{index},2026-12-28T{hour:02d}:10:00+00:00")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+    findings = _temporal_neighbor_churn_findings(path, tmp_path)
+    assert not any(item.rule_id == "GRAPH-TEMPORAL-NEIGHBOR-CHURN" for item in findings)
+
+
+def test_temporal_neighbor_churn_requires_history_and_timezone_aware_timestamps(tmp_path):
+    from aegischain.graph_intelligence import _temporal_neighbor_churn_findings
+
+    path = tmp_path / "insufficient-history.edges.csv"
+    rows = ["source,target,timestamp"]
+    for index in range(8):
+        rows.append(f"hub,new-{index},2026-12-28T13:15:00+00:00")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    assert _temporal_neighbor_churn_findings(path, tmp_path) == ()
+
+    path.write_text(
+        "source,target,timestamp\nhub,peer,2026-12-28T13:15:00\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(GraphInputError, match="timezone"):
+        _temporal_neighbor_churn_findings(path, tmp_path)
+
+
+def test_adapter_integrates_temporal_neighbor_churn_findings(tmp_path):
+    path = tmp_path / "activity.edges.csv"
+    rows = ["source,target,timestamp"]
+    for hour in (10, 11, 12):
+        for index in range(4):
+            rows.append(f"hub,baseline-{index},2026-12-28T{hour:02d}:10:00+00:00")
+    for index in range(8):
+        rows.append(f"hub,new-{index},2026-12-28T13:15:00+00:00")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+    context = AdapterContext.from_manifest(graph_manifest(), tmp_path)
+    result = GraphIntelligenceAdapter().execute(context)
+
+    assert result.status is AdapterStatus.COMPLETED
+    assert any(item.rule_id == "GRAPH-TEMPORAL-NEIGHBOR-CHURN" for item in result.findings)

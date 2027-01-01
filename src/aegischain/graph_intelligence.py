@@ -580,6 +580,105 @@ def _temporal_burst_findings(
     return tuple(findings)
 
 
+def _temporal_neighbor_churn_findings(
+    path: Path,
+    workspace_root: Path | None = None,
+) -> tuple[Finding, ...]:
+    """Detect abrupt changes in a node's distinct neighbors across UTC hourly buckets.
+
+    A finding requires a non-empty historical neighborhood, at least five
+    distinct neighbors in the latest bucket, and at least 80% novel neighbors.
+    This is a descriptive topology-change signal, not a maliciousness verdict.
+    """
+    relative = path.resolve().relative_to(workspace_root.resolve()).as_posix() if workspace_root is not None else path.name
+    try:
+        if workspace_root is None:
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_DATASET_BYTES:
+                raise GraphInputError("temporal edge list is not a bounded regular file")
+            raw = path.read_bytes()
+            if len(raw) > MAX_DATASET_BYTES:
+                raise GraphInputError("temporal edge list exceeds byte limit")
+        else:
+            raw = read_workspace_file(path, workspace_root, max_bytes=MAX_DATASET_BYTES)
+        content = raw.decode("utf-8-sig")
+    except (OSError, UnicodeError, SecureIOError):
+        raise GraphInputError("temporal edge list cannot be read") from None
+
+    try:
+        reader = csv.DictReader(io.StringIO(content, newline=""))
+        if not reader.fieldnames or "timestamp" not in reader.fieldnames:
+            return ()
+        if not {"source", "target"}.issubset(reader.fieldnames):
+            raise GraphInputError("temporal edge list requires source and target columns")
+        neighbors: dict[str, dict[int, set[str]]] = {}
+        latest_bucket: int | None = None
+        nodes_seen: set[str] = set()
+        for index, row in enumerate(reader):
+            if index >= MAX_GRAPH_EDGES:
+                raise GraphInputError("temporal edge list exceeds edge limit")
+            source = (row.get("source") or "").strip()
+            target = (row.get("target") or "").strip()
+            stamp = (row.get("timestamp") or "").strip()
+            if not source or not target or len(source) > MAX_NODE_ID_CHARS or len(target) > MAX_NODE_ID_CHARS:
+                raise GraphInputError("temporal edge contains invalid node identifier")
+            if any(ord(char) < 32 for char in source + target):
+                raise GraphInputError("temporal edge contains control characters")
+            try:
+                parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            except ValueError:
+                raise GraphInputError("temporal edge has invalid ISO-8601 timestamp") from None
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                raise GraphInputError("temporal edge timestamp must include timezone")
+            bucket = int(parsed.timestamp()) // 3600
+            latest_bucket = bucket if latest_bucket is None else max(latest_bucket, bucket)
+            nodes_seen.update((source, target))
+            if len(nodes_seen) > MAX_GRAPH_NODES:
+                raise GraphInputError("temporal graph exceeds node limit")
+            neighbors.setdefault(source, {}).setdefault(bucket, set()).add(target)
+            neighbors.setdefault(target, {}).setdefault(bucket, set()).add(source)
+        if latest_bucket is None:
+            raise GraphInputError("temporal edge list contains no events")
+    except csv.Error:
+        raise GraphInputError("temporal edge list CSV structure is malformed") from None
+
+    findings: list[Finding] = []
+    baseline_buckets = (latest_bucket - 3, latest_bucket - 2, latest_bucket - 1)
+    for node in sorted(neighbors):
+        history = neighbors[node]
+        baseline_neighbors: set[str] = set()
+        for bucket in baseline_buckets:
+            baseline_neighbors.update(history.get(bucket, set()))
+        current_neighbors = history.get(latest_bucket, set())
+        if len(baseline_neighbors) < 3 or len(current_neighbors) < 5:
+            continue
+        new_neighbors = current_neighbors - baseline_neighbors
+        novelty_ratio = len(new_neighbors) / len(current_neighbors)
+        if novelty_ratio < 0.80:
+            continue
+        findings.append(_finding(
+            path=relative,
+            row=None,
+            node=node,
+            rule_id="GRAPH-TEMPORAL-NEIGHBOR-CHURN",
+            title="Abrupt change in graph neighborhood",
+            description="The node's distinct neighbors in the latest UTC hour differ substantially from its union of neighbors in the three preceding hourly buckets. This is a topology-change signal, not evidence of malicious activity.",
+            severity="medium",
+            confidence="low",
+            evidence=(
+                f"node_sha256={_node_fingerprint(node)}; "
+                f"baseline_distinct_neighbors={len(baseline_neighbors)}; "
+                f"latest_distinct_neighbors={len(current_neighbors)}; "
+                f"new_neighbors={len(new_neighbors)}; "
+                f"novel_neighbor_ratio={novelty_ratio:.4f}; "
+                "window=latest_UTC_hour_vs_previous_3_hours."
+            ),
+            remediation="Validate event completeness, entity resolution, planned migrations, routing changes, and expected counterparties; correlate with independent authorization and transaction evidence.",
+        ))
+        if len(findings) >= MAX_FINDINGS_PER_DATASET:
+            break
+    return tuple(findings)
+
+
 class GraphIntelligenceAdapter(SecurityAdapter):
     """Read-only directed graph analytics for explicitly scoped local edge lists."""
 
@@ -624,6 +723,7 @@ class GraphIntelligenceAdapter(SecurityAdapter):
                     graph_metrics=(features, components),
                 ))
                 findings.extend(_temporal_burst_findings(path, context.workspace_root))
+                findings.extend(_temporal_neighbor_churn_findings(path, context.workspace_root))
             except GraphInputError:
                 failures += 1
 
@@ -636,7 +736,7 @@ class GraphIntelligenceAdapter(SecurityAdapter):
             "CSV edge lists only; no live RPC, blockchain provider, network capture, database, or graph database connection.",
             "Graph metrics describe the supplied edge list and cannot establish entity identity, transaction intent, or malicious behavior.",
             "Isolation Forest is optional and uses the same pinned scikit-learn extra as the data-intelligence adapter; a robust MAD baseline is used otherwise.",
-            "Temporal burst analysis is a bounded hourly baseline, not a trained temporal model; community detection, graph neural networks, supervised labels, and automated blocking are not implemented.",
+            "Temporal burst and neighbor-churn analyses are bounded UTC-hourly heuristics, not trained temporal models; community detection, graph neural networks, supervised labels, and automated blocking are not implemented.",
             "Node identifiers are pseudonymized in findings; the original edge list remains local and is not modified.",
             "All findings are unverified and require domain review.",
         ]
