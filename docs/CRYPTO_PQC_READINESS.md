@@ -8,6 +8,18 @@ A bounded local source/config text inventory now emits distinct machine-readable
 
 All results are informational and unverified. Protocol and provider references are context signals, not proof of a negotiated cipher suite or runtime use. Symmetric/hash references are tracked separately and are not automatically classified as quantum-vulnerable. A token match does not prove that an algorithm is active, weakly configured, exposed, or exploitable.
 
+## Local interoperability and performance harness
+
+An opt-in, local-only smoke harness is available at `scripts/crypto_interop_bench.py`:
+
+```bash
+python scripts/crypto_interop_bench.py --iterations 1000
+```
+
+It exercises Ed25519 raw-public-key serialization/signature verification, X25519 shared-secret agreement, and AES-256-GCM authenticated encryption/tamper rejection through the established `cryptography` library. It also reports median local microbenchmark timings for sign, verify, key agreement, encryption, and decryption. The iteration count is bounded.
+
+The harness uses fixed test-only key material for reproducibility. The AES-GCM encryption benchmark allocates a fresh nonce per operation; the fixed nonce is used only for a single local round-trip/decryption fixture. Never reuse test fixtures in production. Benchmark output is host-, provider-, runtime-, and load-dependent; it is not a security certification, constant-time assessment, side-channel test, or substitute for interoperability testing with actual peers. No production keys, certificates, network endpoints, wallets, or external services are accessed.
+
 ## Standards context
 
 - **NIST FIPS 203 (ML-KEM):** key-encapsulation mechanism for establishing shared secrets.
