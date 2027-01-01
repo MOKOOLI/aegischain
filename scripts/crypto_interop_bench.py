@@ -100,11 +100,21 @@ def run_benchmarks(iterations: int) -> dict[str, object]:
     ciphertext = aes.encrypt(nonce, payload, aad)
     signature = ed_private.sign(payload)
 
+    nonce_counter = 0
+
+    def encrypt_with_fresh_nonce() -> bytes:
+        nonlocal nonce_counter
+        nonce_counter += 1
+        if nonce_counter >= (1 << 96):
+            raise RuntimeError("benchmark nonce space exhausted")
+        fresh_nonce = nonce_counter.to_bytes(12, "big")
+        return aes.encrypt(fresh_nonce, payload, aad)
+
     operations = {
         "ed25519_sign": lambda: ed_private.sign(payload),
         "ed25519_verify": lambda: ed_public.verify(signature, payload),
         "x25519_exchange": lambda: x_private.exchange(x_peer),
-        "aes256gcm_encrypt": lambda: aes.encrypt(nonce, payload, aad),
+        "aes256gcm_encrypt": encrypt_with_fresh_nonce,
         "aes256gcm_decrypt": lambda: aes.decrypt(nonce, ciphertext, aad),
     }
     results = {name: _measure(operation, iterations) for name, operation in operations.items()}
