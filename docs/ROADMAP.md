@@ -80,7 +80,8 @@ No live cloud scanning, unauthorized DAST, or credential collection is enabled.
 - [x] UTC hourly temporal-burst analysis and pseudonymized node identifiers.
 - [x] Add deterministic neighborhood-overlap community detection with a modularity gate and advisory-only findings.
 - [x] Add iterative Tarjan articulation-point analysis with pseudonymized advisory findings.
-- [ ] Add carefully scoped temporal graph analysis.
+- [x] Add bounded UTC-hourly neighborhood-churn detection with pseudonymized, low-confidence advisory findings.
+- [ ] Add multi-window temporal graph analysis and change-point evaluation.
 - [ ] Evaluate graph neural-network research only with reproducible local fixtures.
 - [ ] Add cross-domain joins across chain, dependency, service, and agent graphs.
 
