@@ -281,3 +281,58 @@ def test_sparse_star_does_not_create_a_high_modularity_community_finding(tmp_pat
 
     findings = analyze_graph(path, tmp_path, edges, duplicates, loops)
     assert not any(item.rule_id == "GRAPH-COMMUNITY-STRUCTURE" for item in findings)
+
+
+def test_articulation_points_detect_cut_vertex_but_not_cycle_nodes():
+    from aegischain.graph_intelligence import _articulation_points
+
+    edges = [
+        ("a", "b", 2), ("b", "c", 3), ("c", "a", 4),
+        ("c", "bridge", 5),
+        ("x", "y", 6), ("y", "z", 7), ("z", "x", 8),
+    ]
+    assert _articulation_points(edges) == ("c",)
+
+
+def test_articulation_points_handle_star_self_loops_and_disconnected_graphs():
+    from aegischain.graph_intelligence import _articulation_points
+
+    edges = [
+        ("center", "a", 2), ("center", "b", 3), ("center", "c", 4),
+        ("solo", "solo", 5),
+        ("u", "v", 6), ("v", "w", 7), ("w", "u", 8),
+    ]
+    assert _articulation_points(edges) == ("center",)
+
+
+def test_articulation_points_handle_long_paths_without_recursion():
+    from aegischain.graph_intelligence import _articulation_points
+
+    edges = [(f"node-{i}", f"node-{i + 1}", i + 2) for i in range(1500)]
+    points = _articulation_points(edges)
+    assert len(points) == 1499
+    assert points[0] == "node-1"
+    assert "node-1499" in points
+
+
+def test_articulation_findings_are_pseudonymized_and_advisory(tmp_path):
+    from aegischain.graph_intelligence import analyze_graph
+
+    rows = [
+        ["private-a", "private-b"], ["private-b", "private-c"],
+        ["private-c", "private-a"], ["private-c", "private-bridge"],
+        ["private-bridge", "private-d"], ["private-d", "private-e"],
+        ["private-e", "private-bridge"],
+    ]
+    path = write_edges(tmp_path / "bridge.edges.csv", rows)
+    edges, duplicates, loops = _read_edge_list(path)
+    findings = analyze_graph(path, tmp_path, edges, duplicates, loops)
+    bridge_findings = [item for item in findings if item.rule_id == "GRAPH-ARTICULATION-POINT"]
+
+    assert len(bridge_findings) == 2
+    serialized = json.dumps([item.to_dict() for item in bridge_findings])
+    assert "private-" not in serialized
+    assert all(item.severity == "informational" for item in bridge_findings)
+    assert all(item.confidence == "low" for item in bridge_findings)
+    assert all(item.verification == "unverified" for item in bridge_findings)
+    assert all("weakly_undirected" in item.evidence[0] for item in bridge_findings)

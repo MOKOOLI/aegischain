@@ -11,6 +11,7 @@ Graph Intelligence connects blockchain, data-science, software-supply-chain, and
 - Deterministic PageRank with fixed iteration and damping settings.
 - Weakly connected component analysis.
 - Deterministic neighborhood-overlap community detection with a modularity gate; communities are descriptive topology, not trust or risk labels.
+- Iterative Tarjan articulation-point analysis on the weakly-undirected projection, with pseudonymized advisory findings.
 - Duplicate-edge and self-loop signals.
 - Robust degree outlier scoring.
 - Optional local scikit-learn Isolation Forest over node structural features.
@@ -42,14 +43,14 @@ The temporal fixture is synthetic and located at `examples/datasets/synthetic-te
 - PageRank and component counts describe the supplied snapshot, not consensus truth or temporal causality.
 - Temporal bursts can reflect scheduled jobs, ingestion artifacts, or legitimate operational changes.
 - The current implementation does not connect to public blockchain RPC endpoints, graph databases, network captures, or production telemetry.
-- No graph neural network, supervised classifier, bridge-node analysis, or automatic blocking is implemented. Community detection is a conservative local neighborhood-overlap heuristic, not a general-purpose clustering algorithm.
+- No graph neural network, supervised classifier, or automatic blocking is implemented. Bridge-node detection is a structural cut-vertex heuristic on a weakly-undirected projection; it does not prove a single point of operational failure. Community detection is a conservative local neighborhood-overlap heuristic, not a general-purpose clustering algorithm.
 - Node identifiers are pseudonymized in findings; the original CSV remains local.
 - All findings are unverified and require human/domain review.
 
 ## Planned extensions
 
 1. Temporal graph windows with richer time-series features and change-point analysis.
-2. Bridge-node analysis and richer temporal graph windows with change-point analysis.
+2. Richer temporal graph windows with change-point analysis.
 3. Cross-domain joins for chain, dependency, service, and agent graphs.
 4. Graph neural network research with explainability and leakage-resistant evaluation.
 5. Reorg-aware graph provenance for blockchain event datasets.
